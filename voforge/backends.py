@@ -154,7 +154,9 @@ class F5Backend:
                 kwargs["ckpt_file"] = str(ckpt_file)
             model_instance = F5TTS(**kwargs)
         self._model = model_instance
-        self._lock = asyncio.Lock()
+        # Python 3.9 binds Lock construction to a running event loop. Backends
+        # are normally constructed by the synchronous CLI, so create it lazily.
+        self._lock = None
         self.infer_settings = dict(self.DEFAULT_INFER)
         self.infer_settings.update(infer_settings or {})
         self.mastering = mastering or MasteringSettings()
@@ -180,6 +182,8 @@ class F5Backend:
                 **self.infer_settings,
             )
 
+        if self._lock is None:
+            self._lock = asyncio.Lock()
         async with self._lock:
             waveform, source_rate, _ = await asyncio.to_thread(infer)
         raw = [float(sample) for sample in waveform]
@@ -227,7 +231,8 @@ class KokoroBackend:
         if not math.isfinite(float(speed)) or float(speed) <= 0:
             raise ValueError("Kokoro base speed must be finite and positive")
         self._pipeline = pipeline_instance
-        self._lock = asyncio.Lock()
+        # Keep construction safe before asyncio.run() on supported Python 3.9.
+        self._lock = None
         self.speed = float(speed)
         self.lang_code = str(lang_code)
         self.repo_id = str(repo_id)
@@ -289,6 +294,8 @@ class KokoroBackend:
                 chunks.extend(self._samples(audio))
             return chunks
 
+        if self._lock is None:
+            self._lock = asyncio.Lock()
         async with self._lock:
             raw = await asyncio.to_thread(infer)
         if not raw:
