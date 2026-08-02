@@ -1,4 +1,4 @@
-# voforge
+# Project-Her / VOForge
 
 Batch neural voice-over generator with **tones, emotional styles, and voice
 cloning**. Feed it a list of dialog lines and a cast sheet; it renders one
@@ -8,6 +8,19 @@ with drop-in runtime players for web, Unity, and Godot.
 Network is needed at **build time only** — the rendered pack ships with your
 project and plays offline. This is the generator behind VENTFALL's
 fully-voiced campaign (139 lines, seven actors).
+
+**Project-Her** is the end-to-end harness layered on VOForge: versioned model
+and voice selection, explicit per-component licenses, clone-consent evidence,
+deterministic run manifests, upgrade workflows, and a local stdio MCP server
+that any MCP-capable AI can use. Start with
+[`docs/PROJECT_HER.md`](docs/PROJECT_HER.md).
+
+```bash
+project-her init my-voice-project
+project-her validate --config my-voice-project/project-her.json
+project-her plan --config my-voice-project/project-her.json
+project-her render --config my-voice-project/project-her.json --confirm
+```
 
 ```bash
 pip install ./tools/voforge          # or: pip install git+https://github.com/Protonmatter/ventfall#subdirectory=tools/voforge
@@ -289,7 +302,7 @@ that evidence path.
 
 ## License
 
-MIT, same as the repository. Voice audio is generated through third-party models
+Project-Her and VOForge source are MIT under [`LICENSE`](LICENSE). Voice audio is generated through third-party models
 or services; review the selected backend's terms. In particular, F5-TTS code is
 MIT but its official pretrained weights are CC-BY-NC. The Kokoro Python package
 declares Apache-2.0; model and packaged-voice terms must still be checked for the

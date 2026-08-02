@@ -1,0 +1,66 @@
+{
+  "$schema": "../voforge/schemas/project-her.schema.json",
+  "schemaVersion": 1,
+  "project": {
+    "id": "project-her-f5-systems-online",
+    "name": "Project-Her F5 Systems Online",
+    "license": {
+      "id": "MIT",
+      "source": "../LICENSE"
+    }
+  },
+  "intendedUse": "non-commercial",
+  "model": {
+    "id": "F5TTS_v1_Base",
+    "backend": "f5",
+    "revision": "84e5a410d9cead4de2f847e7c9369a6440bdfaca",
+    "source": "https://huggingface.co/SWivid/F5-TTS",
+    "sha256": "670900fd14e6c458b95da6e9ed317cdb20dbaf7a1c02ac06a05475a9d32b6a38",
+    "license": {
+      "id": "CC-BY-NC-4.0",
+      "source": "https://huggingface.co/SWivid/F5-TTS",
+      "allowedUses": ["evaluation", "non-commercial"],
+      "reviewRequired": true
+    },
+    "options": {
+      "device": "cpu",
+      "infer_settings": {
+        "speed": 1.0
+      }
+    }
+  },
+  "voices": {
+    "systems-online": {
+      "backend": "f5",
+      "kind": "clone",
+      "revision": "systems-online-1792",
+      "source": "audio/reference-kokoro-af-heart.wav",
+      "sourceSha256": "da932ec098079291273491a59115c2fc0d2d9f7d76c621e466ca2e9e9c506b2f",
+      "license": {
+        "id": "LicenseRef-VOForge-Synthetic-Example-Asset",
+        "source": "audio/NOTICE.md",
+        "allowedUses": ["evaluation", "non-commercial"],
+        "reviewRequired": true
+      },
+      "selector": {
+        "ref": "audio/reference-kokoro-af-heart.wav",
+        "refText": "VOForge reference sample. Every signal is verified before release, and every artifact keeps a clear record of its origin."
+      },
+      "consent": {
+        "granted": true,
+        "evidence": "audio/NOTICE.md (synthetic reference; no natural-person identity sample)"
+      }
+    }
+  },
+  "lines": "project-her/f5-lines.json",
+  "output": {
+    "directory": "project-her/f5-out",
+    "name": "id",
+    "jobs": 1,
+    "force": false,
+    "manifest": "project-her-run.json"
+  },
+  "mcp": {
+    "allowRender": false
+  }
+}

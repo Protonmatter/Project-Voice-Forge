@@ -1,3 +1,14 @@
 include examples/cast.json
 include examples/lines.json
-recursive-include examples/audio *.json *.md *.wav
+include examples/f5-project-her.json
+include LICENSE
+recursive-include docs *.md
+recursive-include voforge/schemas *.json
+recursive-include examples/project-her *.json
+prune examples/audio
+include examples/audio/NOTICE.md
+include examples/audio/README.md
+include examples/audio/manifest.json
+include examples/audio/reference-kokoro-af-heart.wav
+include examples/audio/clone-f5-systems-online.wav
+include examples/audio/clone-f5-synthetic-disclosure.wav
