@@ -2,11 +2,11 @@
 
     python -m unittest discover -s tests   (from tools/voforge/)
 """
-import asyncio, pathlib, sys, tempfile, unittest
+import asyncio, contextlib, io, json, pathlib, sys, tempfile, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import voforge
-from voforge.backends import FakeBackend
+from voforge.backends import F5Backend, FakeBackend
 
 
 CAST = {
@@ -158,6 +158,101 @@ class TestCloning(unittest.TestCase):
                                backend=fake, log=lambda *a: None))
             files = [p.name for p in pathlib.Path(td).iterdir()]
             self.assertTrue(files[0].endswith(".wav"))
+
+    def test_f5_hints_resolve_without_leaking_into_stock_prosody(self):
+        speaker = {"ref": "marine.wav", "ref_text": "Exact transcript.",
+                   "consent": True, "lang": "en"}
+        line = {"who": "marine", "text": "Contact.", "seed": 4701}
+        voice, hints, style, degree = voforge.resolve(
+            line, speaker, {"marine": speaker}, backend_styles=False, cloning=True)
+        self.assertEqual(voice, "marine.wav")
+        self.assertEqual(hints, {"lang": "en", "ref_text": "Exact transcript.", "seed": 4701})
+        self.assertIsNone(style)
+        self.assertIsNone(degree)
+
+
+class FakeF5Model:
+    def __init__(self):
+        self.calls = []
+
+    def infer(self, **kwargs):
+        self.calls.append(kwargs)
+        return ([0.05] * 80 + [2.0] + [-2.0] + [0.05] * 80, 24000, None)
+
+
+class TestF5Backend(unittest.TestCase):
+    def test_seeded_render_is_pcm16_limited_and_recorded(self):
+        model = FakeF5Model()
+        backend = F5Backend(model_instance=model)
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td) / "line.wav"
+            run(backend.synth(
+                "Contact.", "reference.wav",
+                {"ref_text": "Exact transcript.", "seed": 4701},
+                None, None, out))
+            metrics = voforge.pcm16_metrics(out)
+            self.assertEqual(metrics["sampleRate"], 22050)
+            self.assertEqual(metrics["exactClipSamples"], 0)
+            self.assertEqual(metrics["nearClipSamples"], 0)
+            self.assertLessEqual(metrics["peakDbfs"], -0.99)
+            self.assertEqual(model.calls[0]["seed"], 4701)
+            self.assertEqual(model.calls[0]["ref_text"], "Exact transcript.")
+            self.assertEqual(backend.records[str(out)]["seed"], 4701)
+
+    def test_missing_transcript_or_seed_fails_before_inference(self):
+        backend = F5Backend(model_instance=FakeF5Model())
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td) / "line.wav"
+            with self.assertRaisesRegex(ValueError, "ref_text"):
+                run(backend.synth("x", "ref.wav", {"seed": 1}, None, None, out))
+            with self.assertRaisesRegex(ValueError, "integer seed"):
+                run(backend.synth("x", "ref.wav", {"ref_text": "x"}, None, None, out))
+
+    def test_cli_dry_run_validates_f5_without_loading_model(self):
+        from voforge.cli import main
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            ref = root / "ref.wav"
+            ref.write_bytes(b"reference placeholder")
+            lines = root / "lines.json"
+            cast = root / "cast.json"
+            lines.write_text(json.dumps([
+                {"id": "one", "who": "marine", "text": "Contact.", "seed": 4701}
+            ]), encoding="utf-8")
+            cast.write_text(json.dumps({
+                "marine": {"ref": str(ref), "ref_text": "Exact transcript.", "consent": True}
+            }), encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                result = main(["--lines", str(lines), "--cast", str(cast),
+                               "--backend", "f5", "--name", "id", "--out", str(root / "out"),
+                               "--dry-run"])
+            self.assertEqual(result, 0)
+            self.assertIn("RENDER", output.getvalue())
+            self.assertFalse((root / "out").exists())
+
+
+class TestAudio(unittest.TestCase):
+    def test_mastering_adds_loudness_without_clipping(self):
+        samples = [0.05] * 100 + [0.9] + [0.05] * 100
+        settings = voforge.MasteringSettings(input_gain_db=4.5)
+        mastered, record = voforge.master_samples(samples, 1000, settings)
+        self.assertGreater(sum(map(abs, mastered)), sum(map(abs, samples)))
+        self.assertLessEqual(max(map(abs, mastered)), 10 ** (-1 / 20) + 1e-9)
+        self.assertLess(record["minimumLimiterGainDb"], 0)
+
+    def test_pcm_round_trip_and_artifact_evidence(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "voice.wav"
+            voforge.write_pcm16_mono(path, [0.0, 0.25, -0.25], 22050)
+            rate, samples = voforge.read_pcm16_mono(path)
+            record = voforge.artifact_record(path, td)
+            self.assertEqual(rate, 22050)
+            self.assertEqual(len(samples), 3)
+            self.assertEqual(record["path"], "voice.wav")
+            self.assertEqual(record["sampleRate"], 22050)
+            self.assertEqual(record["exactClipSamples"], 0)
+            self.assertEqual(len(record["sha256"]), 64)
 
 
 class TestPlan(unittest.TestCase):

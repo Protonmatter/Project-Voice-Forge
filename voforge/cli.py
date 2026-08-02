@@ -14,11 +14,12 @@ def main(argv=None):
     ap.add_argument("--cast", type=pathlib.Path, help="cast sheet JSON")
     ap.add_argument("--out", type=pathlib.Path, default=pathlib.Path("vo"))
     ap.add_argument("--name", choices=("hash", "id", "seq"), default="hash")
-    ap.add_argument("--backend", choices=("edge", "azure", "xtts", "elevenlabs"),
+    ap.add_argument("--backend", choices=("edge", "azure", "xtts", "f5", "elevenlabs"),
                     default="edge",
                     help="edge: free stock voices, tones · azure: true emotional "
                          "styles · xtts: local voice cloning from a reference "
-                         "recording · elevenlabs: hosted cloning/synthesis")
+                         "recording · f5: seeded local cloning with an exact "
+                         "reference transcript · elevenlabs: hosted cloning/synthesis")
     ap.add_argument("--extract-ref", nargs=2, metavar=("MEDIA", "OUT_WAV"),
                     help="pull a cloning reference out of any audio/video file")
     ap.add_argument("--record-ref", metavar="OUT_WAV",
@@ -67,6 +68,10 @@ def main(argv=None):
         return 0
 
     if a.audition:
+        if a.backend == "f5":
+            print("voforge: F5 audition needs a lines/cast pair with ref_text and seed",
+                  file=sys.stderr)
+            return 2
         voice, text = a.audition
         backend = make_backend(a.backend)
         line = {"who": "_audition", "text": text}
@@ -98,8 +103,21 @@ def main(argv=None):
             print("  " + p, file=sys.stderr)
         return 2
 
-    cloning = a.backend in ("xtts", "elevenlabs")
-    ext = {"xtts": "wav"}.get(a.backend, "mp3")
+    cloning = a.backend in ("xtts", "f5", "elevenlabs")
+    ext = {"xtts": "wav", "f5": "wav"}.get(a.backend, "mp3")
+    if a.backend == "f5":
+        for index, line in enumerate(lines, 1):
+            speaker = cast.get(line.get("who")) or cast.get("_default") or {}
+            ref_text = speaker.get("ref_text") if isinstance(speaker, dict) else None
+            if not isinstance(ref_text, str) or not ref_text.strip():
+                problems.append(f"line {index}: F5 speaker needs an exact ref_text transcript")
+            if not isinstance(line.get("seed"), int) or isinstance(line.get("seed"), bool):
+                problems.append(f"line {index}: F5 requires an integer seed")
+        if problems:
+            print("voforge: input problems:", file=sys.stderr)
+            for p in problems:
+                print("  " + p, file=sys.stderr)
+            return 2
     # refuse unconsented clones before loading an expensive model / touching an API
     unconsented = check_consent(cast, cloning)
     if unconsented:

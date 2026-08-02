@@ -24,6 +24,7 @@ knob — so pick the backend that matches how natural you need it:
 | `edge` (default) | good neutral neural voices | **tones** (prosody deltas — an *approximation* of emotion, not acted) | free, no key |
 | `azure` | good, with acted emotion | **styles** — true `express-as` (angry/sad/whispering...) with natural intonation | Azure Speech key |
 | `xtts` | **very natural, clones a real performance** | inherits the reference recording's own prosody & intonation | free, local, one-time model download |
+| `f5` | **reference-conditioned, deterministic candidates** | inherits timbre from a transcribed reference; fixed seeds support controlled bake-offs | free/local; official weights are CC-BY-NC |
 | `elevenlabs` | **most natural** | contextual, per-line | paid API key |
 
 Honest guidance: prosody **tones never produce natural acted emotion** — they
@@ -113,6 +114,38 @@ uv pip install ./tools/voforge -r ./tools/voforge/requirements-clone.txt
 
 First render downloads ~1.8 GB of XTTS weights, then runs fully offline.
 
+### Setting up F5-TTS cloning
+
+F5 requires the exact transcript of each reference and an integer seed on every
+line. This makes candidate generation reproducible and prevents an untranscribed
+reference or random seed from silently entering a build:
+
+```bash
+pip install ".[f5]"
+voforge --lines f5-lines.json --cast f5-cast.json --backend f5 --name id --jobs 1 --out vo/
+```
+
+```json
+{
+  "lieutenant": {
+    "ref": "lieutenant-reference.wav",
+    "ref_text": "The exact words spoken in the reference recording.",
+    "consent": true
+  }
+}
+```
+
+```json
+[
+  {"id": "briefing-01", "who": "lieutenant", "text": "Perimeter contact.", "seed": 4701}
+]
+```
+
+F5 output is mastered before PCM16 quantization with a deterministic look-ahead
+limiter and delivered as mono 22.05 kHz WAV. The default ceiling is -1 dBFS.
+Projects can instantiate `F5Backend` directly to provide a pinned checkpoint,
+different mastering settings, and a machine-readable render record.
+
 ## Backends
 
 | Backend | Cost | Expression | Setup |
@@ -120,6 +153,7 @@ First render downloads ~1.8 GB of XTTS weights, then runs fully offline.
 | `edge` (default) | free, no key | tones (prosody) | `pip install edge-tts` |
 | `azure` | Azure Speech pricing | tones + true styles + beat breaks (`…`/`—` → 350ms pauses) | `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` |
 | `xtts` | free, local | clones a reference recording (natural prosody) | Python 3.12 + `requirements-clone.txt` |
+| `f5` | free, local | seeded reference-conditioned cloning | `pip install ".[f5]"`; official weights are CC-BY-NC |
 | `elevenlabs` | paid API | hosted synthesis / cloning by `voice_id` | `ELEVENLABS_API_KEY` |
 
 The azure and elevenlabs backends are implemented to their documented REST
@@ -139,6 +173,7 @@ verified end-to-end (xtts on Windows-on-Arm, x86-64-emulated).
 | `tone` | optional | tone preset name |
 | `style`, `styledegree` | optional | acted emotion (azure; degrades to tone elsewhere) |
 | `rate`, `pitch`, `volume` | optional | explicit prosody overrides (`"+6%"`, `"-35Hz"`) |
+| `seed` | required for F5 | deterministic integer candidate seed |
 
 **cast** — voice per speaker plus specials:
 
@@ -154,6 +189,9 @@ verified end-to-end (xtts on Windows-on-Arm, x86-64-emulated).
 
 `_subs` is regex `[pattern, replacement]` text cleanup (typography →
 phonetics). Speakers can carry a default `style`/`tone` of their own.
+
+F5 cast entries additionally require `ref_text`, the exact transcript of the
+authorized reference clip. VOForge validates this before loading the model.
 
 ## Output naming and runtime lookup
 
@@ -178,7 +216,7 @@ Matching consumers so projects don't reimplement the hash:
 
 ```
 voforge --lines FILE --cast FILE [--out DIR] [--name hash|id|seq]
-        [--backend edge|azure|xtts|elevenlabs] [--jobs N] [--force] [--dry-run]
+        [--backend edge|azure|xtts|f5|elevenlabs] [--jobs N] [--force] [--dry-run]
 voforge --list-voices [FILTER]
 voforge --list-tones
 voforge --audition VOICE "TEXT" [--tone TONE] [--out DIR]
@@ -206,7 +244,16 @@ voforge.render(..., backend=voforge.make_backend("azure"))
 python -m unittest discover -s tests    # fully offline (FakeBackend)
 ```
 
+## Fidelity and promotion evidence
+
+See [`docs/VOICE_FIDELITY.md`](docs/VOICE_FIDELITY.md) for the reusable findings
+from reference-cloning evaluation: clipping must be prevented in floating point,
+raw speaker-embedding cosine is diagnostic rather than a calibrated identity
+score, owner approval applies to exact hashes, and runtime promotion must retain a
+rollback artifact.
+
 ## License
 
-MIT, same as the repository. Voice audio is generated through Microsoft
-text-to-speech services — review the service terms for your use case.
+MIT, same as the repository. Voice audio is generated through third-party models
+or services; review the selected backend's terms. In particular, F5-TTS code is
+MIT but its official pretrained weights are CC-BY-NC.

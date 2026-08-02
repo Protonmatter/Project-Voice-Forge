@@ -4,8 +4,8 @@ import asyncio, csv, json, pathlib, re
 from .tones import resolve, voice_of
 
 LINE_KEYS = {"who", "text", "id", "tone", "style", "styledegree",
-             "rate", "pitch", "volume"}
-CAST_KEYS = {"voice", "ref", "voice_id", "consent", "lang", "tone", "style",
+             "rate", "pitch", "volume", "seed"}
+CAST_KEYS = {"voice", "ref", "ref_text", "voice_id", "consent", "lang", "tone", "style",
              "styledegree", "rate", "pitch", "volume"}
 
 

@@ -20,6 +20,8 @@ fake   — writes tiny placeholder files; used by the test suite and --dry-run
 import asyncio, json, os, urllib.request
 from xml.sax.saxutils import escape
 
+from .audio import MasteringSettings, master_samples, pcm16_metrics, write_pcm16_mono
+
 
 class EdgeBackend:
     name = "edge"
@@ -113,6 +115,80 @@ class XttsBackend:
             language=lang, file_path=str(out_path))
 
 
+class F5Backend:
+    """Local F5-TTS cloning with fixed seeds and clipping-safe PCM delivery.
+
+    Cast entries provide ``ref`` and the exact ``ref_text`` transcript. Every
+    line provides an integer ``seed`` so the render can be reproduced. The F5
+    code is MIT; its official pretrained weights are CC-BY-NC.
+    """
+
+    name = "f5"
+    ext = "wav"
+    styles = False
+    clones = True
+    DEFAULT_INFER = {
+        "target_rms": 0.1,
+        "cross_fade_duration": 0.15,
+        "cfg_strength": 2.0,
+        "nfe_step": 32,
+        "speed": 1.0,
+    }
+
+    def __init__(self, *, model_instance=None, model="F5TTS_v1_Base",
+                 ckpt_file=None, device="cpu", infer_settings=None,
+                 mastering=None):
+        if model_instance is None:
+            try:
+                from f5_tts.api import F5TTS
+            except ImportError:
+                raise SystemExit("the f5 backend needs: pip install 'voforge[f5]' "
+                                 "(a torch-compatible Python is required)")
+            kwargs = {"model": model, "device": device}
+            if ckpt_file is not None:
+                kwargs["ckpt_file"] = str(ckpt_file)
+            model_instance = F5TTS(**kwargs)
+        self._model = model_instance
+        self._lock = asyncio.Lock()
+        self.infer_settings = dict(self.DEFAULT_INFER)
+        self.infer_settings.update(infer_settings or {})
+        self.mastering = mastering or MasteringSettings()
+        self.mastering.validate()
+        self.records = {}
+
+    async def synth(self, text, voice, prosody, style, degree, out_path):
+        hints = prosody if isinstance(prosody, dict) else {}
+        ref_text = hints.get("ref_text")
+        seed = hints.get("seed")
+        if not isinstance(ref_text, str) or not ref_text.strip():
+            raise ValueError("F5 cloning requires the exact cast ref_text transcript")
+        if not isinstance(seed, int) or isinstance(seed, bool):
+            raise ValueError("F5 cloning requires an integer seed on every line")
+
+        def infer():
+            return self._model.infer(
+                ref_file=str(voice),
+                ref_text=ref_text,
+                gen_text=text,
+                show_info=lambda _message: None,
+                seed=seed,
+                **self.infer_settings,
+            )
+
+        async with self._lock:
+            waveform, source_rate, _ = await asyncio.to_thread(infer)
+        raw = [float(sample) for sample in waveform]
+        delivery, mastering = master_samples(raw, int(source_rate), self.mastering)
+        write_pcm16_mono(out_path, delivery, self.mastering.sample_rate)
+        self.records[str(out_path)] = {
+            "seed": seed,
+            "rawFloatPeak": round(max(map(abs, raw), default=0), 9),
+            "sourceSampleRate": int(source_rate),
+            "mastering": mastering,
+            "output": pcm16_metrics(out_path),
+        }
+
+
 class ElevenLabsBackend:
     """ElevenLabs TTS/cloning REST API (ELEVENLABS_API_KEY env var). The
     'voice' a speaker carries is an ElevenLabs voice_id — stock or a voice
@@ -161,7 +237,8 @@ class FakeBackend:
 
 
 BACKENDS = {"edge": EdgeBackend, "azure": AzureBackend, "xtts": XttsBackend,
-            "elevenlabs": ElevenLabsBackend, "fake": FakeBackend}
+            "f5": F5Backend, "elevenlabs": ElevenLabsBackend,
+            "fake": FakeBackend}
 
 
 def make_backend(name):
