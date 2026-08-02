@@ -2,11 +2,12 @@
 
     python -m unittest discover -s tests   (from tools/voforge/)
 """
-import asyncio, contextlib, io, json, pathlib, sys, tempfile, unittest
+import asyncio, contextlib, io, json, math, pathlib, sys, tempfile, unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import voforge
-from voforge.backends import F5Backend, FakeBackend
+from voforge.backends import F5Backend, FakeBackend, KokoroBackend
 
 
 CAST = {
@@ -232,6 +233,97 @@ class TestF5Backend(unittest.TestCase):
             self.assertFalse((root / "out").exists())
 
 
+class FakeKokoroResult:
+    def __init__(self, audio):
+        self.audio = audio
+
+
+class FakeKokoroPipeline:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, text, *, voice, speed):
+        self.calls.append({"text": text, "voice": voice, "speed": speed})
+        return iter((FakeKokoroResult([0.05] * 80 + [2.0]),
+                     FakeKokoroResult([-2.0] + [0.05] * 80)))
+
+
+class TestKokoroBackend(unittest.TestCase):
+    def test_stock_voice_render_maps_controls_and_records_unsupported_pitch(self):
+        pipeline = FakeKokoroPipeline()
+        backend = KokoroBackend(pipeline_instance=pipeline)
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td) / "line.wav"
+            run(backend.synth(
+                "Systems online.", "af_heart",
+                {"rate": "+25%", "volume": "+20%", "pitch": "-5Hz"},
+                None, None, out))
+            metrics = voforge.pcm16_metrics(out)
+            self.assertEqual(metrics["sampleRate"], 24000)
+            self.assertEqual(metrics["exactClipSamples"], 0)
+            self.assertEqual(metrics["nearClipSamples"], 0)
+            self.assertLessEqual(metrics["peakDbfs"], -0.99)
+            self.assertEqual(pipeline.calls, [{
+                "text": "Systems online.", "voice": "af_heart", "speed": 1.25
+            }])
+            record = backend.records[str(out)]
+            self.assertEqual(record["ignoredProsody"], ["pitch"])
+            self.assertAlmostEqual(record["mastering"]["input_gain_db"],
+                                   20 * math.log10(1.2))
+
+    def test_kokoro_is_not_a_clone_backend(self):
+        backend = KokoroBackend(pipeline_instance=FakeKokoroPipeline())
+        self.assertFalse(backend.clones)
+        self.assertEqual(backend.ext, "wav")
+
+    def test_invalid_speed_and_empty_audio_fail_loudly(self):
+        backend = KokoroBackend(pipeline_instance=FakeKokoroPipeline())
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaisesRegex(ValueError, "between 0.5 and 2.0"):
+                run(backend.synth("x", "af_heart", {"rate": "+200%"},
+                                  None, None, pathlib.Path(td) / "x.wav"))
+        empty = mock.Mock(return_value=iter(()))
+        backend = KokoroBackend(pipeline_instance=empty)
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaisesRegex(ValueError, "no audio"):
+                run(backend.synth("x", "af_heart", {}, None, None,
+                                  pathlib.Path(td) / "x.wav"))
+
+    def test_cli_dry_run_uses_wav_without_loading_kokoro(self):
+        from voforge.cli import main
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            lines = root / "lines.json"
+            cast = root / "cast.json"
+            lines.write_text(json.dumps([
+                {"id": "one", "who": "operator", "text": "Online."}
+            ]), encoding="utf-8")
+            cast.write_text(json.dumps({"operator": {"voice": "af_heart"}}),
+                            encoding="utf-8")
+            out_dir = root / "out"
+            out_dir.mkdir()
+            (out_dir / "one.wav").write_bytes(b"existing")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                result = main(["--lines", str(lines), "--cast", str(cast),
+                               "--backend", "kokoro", "--name", "id",
+                               "--out", str(out_dir), "--dry-run"])
+            self.assertEqual(result, 0)
+            self.assertIn("exists", output.getvalue())
+            self.assertEqual(list(out_dir.iterdir()), [out_dir / "one.wav"])
+
+    def test_cli_audition_uses_backend_extension(self):
+        from voforge.cli import main
+        fake = FakeBackend()
+        fake.ext = "wav"
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch("voforge.cli.make_backend", return_value=fake):
+                result = main(["--backend", "kokoro", "--out", td,
+                               "--audition", "af_heart", "Online."])
+            self.assertEqual(result, 0)
+            self.assertTrue((pathlib.Path(td) / "audition.wav").is_file())
+
+
 class TestAudio(unittest.TestCase):
     def test_mastering_adds_loudness_without_clipping(self):
         samples = [0.05] * 100 + [0.9] + [0.05] * 100
@@ -253,6 +345,76 @@ class TestAudio(unittest.TestCase):
             self.assertEqual(record["sampleRate"], 22050)
             self.assertEqual(record["exactClipSamples"], 0)
             self.assertEqual(len(record["sha256"]), 64)
+
+
+class TestEvidence(unittest.TestCase):
+    def test_canonical_source_hash_ignores_newline_style(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            lf = root / "lf.txt"
+            crlf = root / "crlf.txt"
+            lf.write_bytes(b"one\ntwo\n")
+            crlf.write_bytes(b"one\r\ntwo\r\n")
+            self.assertEqual(voforge.canonical_source_sha256(lf),
+                             voforge.canonical_source_sha256(crlf))
+
+    def test_candidate_record_and_pcm_gate(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "candidate.wav"
+            voforge.write_pcm16_mono(path, [0.0, 0.25, -0.25], 24000)
+            record = voforge.candidate_record(
+                path, root=td, candidate_id="line-01", differentiator="seed-1792"
+            )
+            self.assertEqual(record["candidateId"], "line-01")
+            self.assertEqual(record["differentiator"], "seed-1792")
+            failures = voforge.validate_pcm_artifact(
+                path, record["sha256"], voforge.PcmGate(sample_rate=24000)
+            )
+            self.assertEqual(failures, [])
+            self.assertTrue(voforge.validate_pcm_artifact(
+                path, "0" * 64, voforge.PcmGate(sample_rate=22050)
+            ))
+
+    def test_promotion_is_additive_idempotent_and_hash_verified(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            candidate = root / "candidate.wav"
+            runtime = root / "runtime" / "line.wav"
+            rollback = root / "rollback.wav"
+            voforge.write_pcm16_mono(candidate, [0.0, 0.25, -0.25], 24000)
+            voforge.write_pcm16_mono(rollback, [0.0, 0.1, -0.1], 24000)
+            digest = voforge.sha256_file(candidate)
+            rollback_digest = voforge.sha256_file(rollback)
+            gate = voforge.PcmGate(sample_rate=24000)
+            self.assertEqual(voforge.promote_artifact(
+                candidate, runtime, digest, rollback=rollback,
+                expected_rollback_hash=rollback_digest, gate=gate
+            ), "created")
+            self.assertEqual(voforge.promote_artifact(
+                candidate, runtime, digest, rollback=rollback,
+                expected_rollback_hash=rollback_digest, gate=gate
+            ), "unchanged")
+            runtime.write_bytes(b"different")
+            with self.assertRaisesRegex(ValueError, "different bytes"):
+                voforge.promote_artifact(candidate, runtime, digest, gate=gate)
+
+    def test_promotion_rejects_candidate_and_rollback_drift(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            candidate = root / "candidate.wav"
+            runtime = root / "runtime.wav"
+            rollback = root / "rollback.wav"
+            voforge.write_pcm16_mono(candidate, [0.0, 0.2], 24000)
+            voforge.write_pcm16_mono(rollback, [0.0, 0.1], 24000)
+            digest = voforge.sha256_file(candidate)
+            with self.assertRaisesRegex(ValueError, "candidate: SHA-256 mismatch"):
+                voforge.promote_artifact(candidate, runtime, "0" * 64)
+            with self.assertRaisesRegex(ValueError, "rollback SHA-256 mismatch"):
+                voforge.promote_artifact(
+                    candidate, runtime, digest, rollback=rollback,
+                    expected_rollback_hash="0" * 64,
+                    gate=voforge.PcmGate(sample_rate=24000),
+                )
 
 
 class TestPlan(unittest.TestCase):

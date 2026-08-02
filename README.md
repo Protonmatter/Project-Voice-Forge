@@ -25,6 +25,7 @@ knob — so pick the backend that matches how natural you need it:
 | `azure` | good, with acted emotion | **styles** — true `express-as` (angry/sad/whispering...) with natural intonation | Azure Speech key |
 | `xtts` | **very natural, clones a real performance** | inherits the reference recording's own prosody & intonation | free, local, one-time model download |
 | `f5` | **reference-conditioned, deterministic candidates** | inherits timbre from a transcribed reference; fixed seeds support controlled bake-offs | free/local; official weights are CC-BY-NC |
+| `kokoro` | **natural local stock voices** | speed and volume controls; no reference-speaker cloning | free/local, one-time model download |
 | `elevenlabs` | **most natural** | contextual, per-line | paid API key |
 
 Honest guidance: prosody **tones never produce natural acted emotion** — they
@@ -146,6 +147,25 @@ limiter and delivered as mono 22.05 kHz WAV. The default ceiling is -1 dBFS.
 Projects can instantiate `F5Backend` directly to provide a pinned checkpoint,
 different mastering settings, and a machine-readable render record.
 
+### Setting up Kokoro stock voices
+
+Kokoro is a local stock-voice backend, not a cloning backend. Use a dedicated
+Python 3.10–3.12 environment because Kokoro 0.9.4 does not support Python 3.9
+or 3.13+. The first run downloads the selected model repository:
+
+```bash
+python -m venv voforge-kokoro
+voforge-kokoro/Scripts/python -m pip install ".[kokoro]"   # Windows
+voforge --lines lines.json --cast cast.json --backend kokoro --out vo/
+voforge --backend kokoro --audition af_heart "Systems online." --out audition/
+```
+
+Kokoro output is delivered as mono 24 kHz PCM16 WAV with the same deterministic
+look-ahead limiter used by F5. VOForge maps percentage `rate` to Kokoro speed and
+percentage `volume` to pre-limiter gain. Kokoro has no pitch control; requested
+pitch deltas are listed in the backend render record as ignored. Voice IDs such
+as `af_heart` are Kokoro voices and do not require clone consent.
+
 ## Backends
 
 | Backend | Cost | Expression | Setup |
@@ -154,6 +174,7 @@ different mastering settings, and a machine-readable render record.
 | `azure` | Azure Speech pricing | tones + true styles + beat breaks (`…`/`—` → 350ms pauses) | `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION` |
 | `xtts` | free, local | clones a reference recording (natural prosody) | Python 3.12 + `requirements-clone.txt` |
 | `f5` | free, local | seeded reference-conditioned cloning | `pip install ".[f5]"`; official weights are CC-BY-NC |
+| `kokoro` | free, local | packaged stock voices, speed, volume | Python 3.10–3.12 + `pip install ".[kokoro]"` |
 | `elevenlabs` | paid API | hosted synthesis / cloning by `voice_id` | `ELEVENLABS_API_KEY` |
 
 The azure and elevenlabs backends are implemented to their documented REST
@@ -190,6 +211,10 @@ verified end-to-end (xtts on Windows-on-Arm, x86-64-emulated).
 `_subs` is regex `[pattern, replacement]` text cleanup (typography →
 phonetics). Speakers can carry a default `style`/`tone` of their own.
 
+For Kokoro, set `voice` to a packaged Kokoro ID such as `af_heart`. Project
+configuration should pin the selected model repository and voice IDs; do not
+describe Kokoro stock voices as clones of project characters.
+
 F5 cast entries additionally require `ref_text`, the exact transcript of the
 authorized reference clip. VOForge validates this before loading the model.
 
@@ -216,7 +241,7 @@ Matching consumers so projects don't reimplement the hash:
 
 ```
 voforge --lines FILE --cast FILE [--out DIR] [--name hash|id|seq]
-        [--backend edge|azure|xtts|f5|elevenlabs] [--jobs N] [--force] [--dry-run]
+        [--backend edge|azure|xtts|f5|kokoro|elevenlabs] [--jobs N] [--force] [--dry-run]
 voforge --list-voices [FILTER]
 voforge --list-tones
 voforge --audition VOICE "TEXT" [--tone TONE] [--out DIR]
@@ -250,10 +275,14 @@ See [`docs/VOICE_FIDELITY.md`](docs/VOICE_FIDELITY.md) for the reusable findings
 from reference-cloning evaluation: clipping must be prevented in floating point,
 raw speaker-embedding cosine is diagnostic rather than a calibrated identity
 score, owner approval applies to exact hashes, and runtime promotion must retain a
-rollback artifact.
+rollback artifact. The library exposes `PcmGate`, `candidate_record`,
+`validate_pcm_artifact`, `canonical_source_sha256`, and `promote_artifact` for
+that evidence path.
 
 ## License
 
 MIT, same as the repository. Voice audio is generated through third-party models
 or services; review the selected backend's terms. In particular, F5-TTS code is
-MIT but its official pretrained weights are CC-BY-NC.
+MIT but its official pretrained weights are CC-BY-NC. The Kokoro Python package
+declares Apache-2.0; model and packaged-voice terms must still be checked for the
+specific model release before distributing generated assets.
