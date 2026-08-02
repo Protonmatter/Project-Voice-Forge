@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "voforge"
-version = "0.3.0"
+version = "0.4.0"
 description = "Batch neural voice-over generator with tones, emotional styles, and voice cloning"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -13,6 +13,7 @@ dependencies = ["edge-tts>=6.1"]
 
 [project.optional-dependencies]
 clone = ["coqui-tts>=0.27"]      # local XTTS voice cloning
+f5 = ["f5-tts==1.1.22"]         # F5 code is MIT; official pretrained weights are CC-BY-NC
 media = ["imageio-ffmpeg>=0.4"]  # bundled ffmpeg for --extract-ref/--record-ref
 
 [project.scripts]

@@ -98,8 +98,12 @@ def resolve(line, speaker, cast, backend_styles, cloning=False):
     prosody = {k: speaker[k] for k in ("rate", "pitch", "volume") if k in speaker}
     if cloning:
         # cloning backends take their delivery from the reference performance;
-        # only the language hint is meaningful here
+        # backend-specific deterministic hints travel in the same private slot
         prosody = {"lang": speaker.get("lang", "en")}
+        if "ref_text" in speaker:
+            prosody["ref_text"] = speaker["ref_text"]
+        if "seed" in line:
+            prosody["seed"] = line["seed"]
         return voice_of(speaker, True), prosody, None, None
     style = line.get("style") or speaker.get("style")
     degree = line.get("styledegree") or speaker.get("styledegree")

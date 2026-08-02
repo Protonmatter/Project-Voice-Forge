@@ -7,19 +7,25 @@ Public API:
     djb2(s), clean(text, subs)          hashing / text cleanup
     TONES, STYLE_FALLBACK, layer        tone system
     extract_ref(...), record_ref(...)   build cloning references
-    make_backend(name)                  edge | azure | xtts | elevenlabs | fake
+    make_backend(name)                  edge | azure | xtts | f5 | elevenlabs | fake
 
 See README.md for the cast-sheet and lines-file formats, and runtime/ for
 drop-in pack consumers (JS, Unity, Godot).
 """
 from .core import (ConsentError, check_consent, clean, djb2, load_lines,
                    out_name, plan, render, validate)
-from .backends import BACKENDS, make_backend
+from .backends import BACKENDS, F5Backend, make_backend
+from .audio import (MasteringSettings, artifact_record, lookahead_limit,
+                    master_samples, pcm16_metrics, read_pcm16_mono,
+                    resample_linear, sha256_file, write_pcm16_mono)
 from .refs import extract_ref, record_ref
 from .tones import STYLE_FALLBACK, TONES, layer, resolve, voice_of
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = ["render", "plan", "validate", "load_lines", "out_name", "djb2", "clean",
            "TONES", "STYLE_FALLBACK", "layer", "resolve", "voice_of",
-           "make_backend", "BACKENDS", "extract_ref", "record_ref",
+           "make_backend", "BACKENDS", "F5Backend", "extract_ref", "record_ref",
+           "MasteringSettings", "artifact_record", "lookahead_limit",
+           "master_samples", "pcm16_metrics", "read_pcm16_mono",
+           "resample_linear", "sha256_file", "write_pcm16_mono",
            "check_consent", "ConsentError", "__version__"]
