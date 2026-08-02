@@ -14,12 +14,13 @@ def main(argv=None):
     ap.add_argument("--cast", type=pathlib.Path, help="cast sheet JSON")
     ap.add_argument("--out", type=pathlib.Path, default=pathlib.Path("vo"))
     ap.add_argument("--name", choices=("hash", "id", "seq"), default="hash")
-    ap.add_argument("--backend", choices=("edge", "azure", "xtts", "f5", "elevenlabs"),
+    ap.add_argument("--backend", choices=("edge", "azure", "xtts", "f5", "kokoro", "elevenlabs"),
                     default="edge",
                     help="edge: free stock voices, tones · azure: true emotional "
                          "styles · xtts: local voice cloning from a reference "
                          "recording · f5: seeded local cloning with an exact "
-                         "reference transcript · elevenlabs: hosted cloning/synthesis")
+                         "reference transcript · kokoro: local stock voices · "
+                         "elevenlabs: hosted cloning/synthesis")
     ap.add_argument("--extract-ref", nargs=2, metavar=("MEDIA", "OUT_WAV"),
                     help="pull a cloning reference out of any audio/video file")
     ap.add_argument("--record-ref", metavar="OUT_WAV",
@@ -36,7 +37,7 @@ def main(argv=None):
                     help="list available voices (optionally filtered)")
     ap.add_argument("--list-tones", action="store_true", help="list built-in tone presets")
     ap.add_argument("--audition", nargs=2, metavar=("VOICE", "TEXT"),
-                    help="render one sample to <out>/audition.mp3 (honors --tone)")
+                    help="render one sample to <out>/audition.<backend extension> (honors --tone)")
     ap.add_argument("--tone", help="tone preset for --audition")
     a = ap.parse_args(argv)
 
@@ -81,8 +82,9 @@ def main(argv=None):
         a.out.mkdir(parents=True, exist_ok=True)
         from .tones import resolve
         v, p, s, d = resolve(line, cast["_audition"], cast, backend.styles)
-        asyncio.run(backend.synth(text, v, p, s, d, a.out / "audition.mp3"))
-        print(f"wrote {a.out/'audition.mp3'}  prosody={p}")
+        audition_path = a.out / f"audition.{backend.ext}"
+        asyncio.run(backend.synth(text, v, p, s, d, audition_path))
+        print(f"wrote {audition_path}  prosody={p}")
         return 0
 
     if not a.lines or not a.cast:
@@ -104,7 +106,7 @@ def main(argv=None):
         return 2
 
     cloning = a.backend in ("xtts", "f5", "elevenlabs")
-    ext = {"xtts": "wav", "f5": "wav"}.get(a.backend, "mp3")
+    ext = {"xtts": "wav", "f5": "wav", "kokoro": "wav"}.get(a.backend, "mp3")
     if a.backend == "f5":
         for index, line in enumerate(lines, 1):
             speaker = cast.get(line.get("who")) or cast.get("_default") or {}

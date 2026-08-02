@@ -10,6 +10,10 @@ xtts   — LOCAL voice cloning (Coqui XTTS-v2). Speakers carry a "ref" wav —
          of a stock voice name. Free, offline after the first model download,
          needs `pip install coqui-tts` (torch). Cloned speakers must declare
          "consent": true in the cast sheet.
+f5     — LOCAL deterministic reference-conditioned synthesis with fixed seeds,
+         exact reference transcripts, clipping-safe mastering, and evidence.
+kokoro — LOCAL stock-voice synthesis with speed control. It does not clone a
+         reference speaker and does not claim an identity match.
 elevenlabs — API voice cloning/synthesis (ELEVENLABS_API_KEY env var). The
          most natural output; speakers use a "voice_id" from your ElevenLabs
          account (including instant-cloned voices). Same consent rule for
@@ -17,7 +21,8 @@ elevenlabs — API voice cloning/synthesis (ELEVENLABS_API_KEY env var). The
 fake   — writes tiny placeholder files; used by the test suite and --dry-run
          style verification without touching the network.
 """
-import asyncio, json, os, urllib.request
+import asyncio, json, math, os, re, urllib.request
+from dataclasses import replace
 from xml.sax.saxutils import escape
 
 from .audio import MasteringSettings, master_samples, pcm16_metrics, write_pcm16_mono
@@ -149,7 +154,9 @@ class F5Backend:
                 kwargs["ckpt_file"] = str(ckpt_file)
             model_instance = F5TTS(**kwargs)
         self._model = model_instance
-        self._lock = asyncio.Lock()
+        # Python 3.9 binds Lock construction to a running event loop. Backends
+        # are normally constructed by the synchronous CLI, so create it lazily.
+        self._lock = None
         self.infer_settings = dict(self.DEFAULT_INFER)
         self.infer_settings.update(infer_settings or {})
         self.mastering = mastering or MasteringSettings()
@@ -175,6 +182,8 @@ class F5Backend:
                 **self.infer_settings,
             )
 
+        if self._lock is None:
+            self._lock = asyncio.Lock()
         async with self._lock:
             waveform, source_rate, _ = await asyncio.to_thread(infer)
         raw = [float(sample) for sample in waveform]
@@ -184,6 +193,122 @@ class F5Backend:
             "seed": seed,
             "rawFloatPeak": round(max(map(abs, raw), default=0), 9),
             "sourceSampleRate": int(source_rate),
+            "mastering": mastering,
+            "output": pcm16_metrics(out_path),
+        }
+
+
+class KokoroBackend:
+    """Local Kokoro stock-voice synthesis with deterministic PCM delivery.
+
+    Kokoro selects one of its packaged voice IDs; it does not clone a reference
+    speaker. ``rate`` percentages map to Kokoro's speed control and ``volume``
+    percentages become pre-limiter input gain. Kokoro has no pitch control, so
+    requested pitch deltas are recorded as ignored rather than silently claimed.
+    """
+
+    name = "kokoro"
+    ext = "wav"
+    styles = False
+    clones = False
+    source_sample_rate = 24000
+    _PERCENT = re.compile(r"^([+-]?\d+(?:\.\d+)?)%$")
+
+    def __init__(self, *, pipeline_instance=None, lang_code="a",
+                 repo_id="hexgrad/Kokoro-82M", device="cpu", speed=1.0,
+                 mastering=None):
+        if pipeline_instance is None:
+            try:
+                from kokoro import KPipeline
+            except ImportError:
+                raise SystemExit(
+                    "the kokoro backend needs Python 3.10-3.12 and: "
+                    "pip install 'voforge[kokoro]'"
+                )
+            pipeline_instance = KPipeline(
+                lang_code=lang_code, repo_id=repo_id, device=device
+            )
+        if not math.isfinite(float(speed)) or float(speed) <= 0:
+            raise ValueError("Kokoro base speed must be finite and positive")
+        self._pipeline = pipeline_instance
+        # Keep construction safe before asyncio.run() on supported Python 3.9.
+        self._lock = None
+        self.speed = float(speed)
+        self.lang_code = str(lang_code)
+        self.repo_id = str(repo_id)
+        self.device = str(device)
+        self.mastering = mastering or MasteringSettings(sample_rate=24000)
+        self.mastering.validate()
+        self.records = {}
+
+    @classmethod
+    def _percent(cls, value, field):
+        match = cls._PERCENT.fullmatch(str(value).strip())
+        if not match:
+            raise ValueError(f"Kokoro {field} must be a percentage such as '+10%'")
+        return float(match.group(1))
+
+    def _speed(self, prosody):
+        speed = self.speed
+        if prosody.get("rate") is not None:
+            speed *= 1 + self._percent(prosody["rate"], "rate") / 100
+        if not 0.5 <= speed <= 2.0:
+            raise ValueError("Kokoro resolved speed must be between 0.5 and 2.0")
+        return speed
+
+    @staticmethod
+    def _samples(audio):
+        value = audio
+        for method in ("detach", "cpu"):
+            function = getattr(value, method, None)
+            if callable(function):
+                value = function()
+        reshape = getattr(value, "reshape", None)
+        if callable(reshape):
+            value = reshape(-1)
+        tolist = getattr(value, "tolist", None)
+        if callable(tolist):
+            value = tolist()
+        return [float(sample) for sample in value]
+
+    async def synth(self, text, voice, prosody, style, degree, out_path):
+        hints = prosody if isinstance(prosody, dict) else {}
+        speed = self._speed(hints)
+        gain_db = 0.0
+        if hints.get("volume") is not None:
+            multiplier = 1 + self._percent(hints["volume"], "volume") / 100
+            if multiplier <= 0:
+                raise ValueError("Kokoro volume must resolve above -100%")
+            gain_db = 20 * math.log10(multiplier)
+        settings = replace(
+            self.mastering,
+            input_gain_db=self.mastering.input_gain_db + gain_db,
+        )
+
+        def infer():
+            chunks = []
+            for result in self._pipeline(text, voice=voice, speed=speed):
+                audio = getattr(result, "audio", None)
+                if audio is None:
+                    raise ValueError("Kokoro returned a result without audio")
+                chunks.extend(self._samples(audio))
+            return chunks
+
+        if self._lock is None:
+            self._lock = asyncio.Lock()
+        async with self._lock:
+            raw = await asyncio.to_thread(infer)
+        if not raw:
+            raise ValueError("Kokoro returned no audio")
+        delivery, mastering = master_samples(raw, self.source_sample_rate, settings)
+        write_pcm16_mono(out_path, delivery, settings.sample_rate)
+        ignored = [name for name in ("pitch",) if hints.get(name) is not None]
+        self.records[str(out_path)] = {
+            "voice": str(voice),
+            "speed": round(speed, 6),
+            "rawFloatPeak": round(max(map(abs, raw), default=0), 9),
+            "sourceSampleRate": self.source_sample_rate,
+            "ignoredProsody": ignored,
             "mastering": mastering,
             "output": pcm16_metrics(out_path),
         }
@@ -237,7 +362,7 @@ class FakeBackend:
 
 
 BACKENDS = {"edge": EdgeBackend, "azure": AzureBackend, "xtts": XttsBackend,
-            "f5": F5Backend, "elevenlabs": ElevenLabsBackend,
+            "f5": F5Backend, "kokoro": KokoroBackend, "elevenlabs": ElevenLabsBackend,
             "fake": FakeBackend}
 
 
