@@ -269,6 +269,14 @@ voforge.render(..., backend=voforge.make_backend("azure"))
 python -m unittest discover -s tests    # fully offline (FakeBackend)
 ```
 
+## Cloned WAV examples
+
+[`examples/audio/`](examples/audio/) contains a synthetic Kokoro reference and
+two F5-cloned WAV demonstrations with exact transcripts, seeds, checkpoint and
+artifact hashes, PCM measurements, and an explicit asset notice. They use no
+natural-person or game-character reference audio and are excluded from the MIT
+code license because the official F5 checkpoint is CC-BY-NC-4.0.
+
 ## Fidelity and promotion evidence
 
 See [`docs/VOICE_FIDELITY.md`](docs/VOICE_FIDELITY.md) for the reusable findings

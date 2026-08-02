@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Reference-conditioned synthesis examples using a synthetic, non-person reference",
+  "naturalPersonReference": false,
+  "reference": {
+    "path": "reference-kokoro-af-heart.wav",
+    "text": "VOForge reference sample. Every signal is verified before release, and every artifact keeps a clear record of its origin.",
+    "backend": "kokoro",
+    "packageVersion": "0.9.4",
+    "voice": "af_heart",
+    "modelRepository": "hexgrad/Kokoro-82M",
+    "modelRevision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+    "modelSha256": "496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4",
+    "modelLicense": "Apache-2.0",
+    "artifact": {
+      "bytes": 415244,
+      "sha256": "da932ec098079291273491a59115c2fc0d2d9f7d76c621e466ca2e9e9c506b2f",
+      "channels": 1,
+      "sampleWidthBytes": 2,
+      "sampleRate": 24000,
+      "frames": 207600,
+      "durationSeconds": 8.65,
+      "peakDbfs": -4.4794,
+      "rmsDbfs": -25.989,
+      "exactClipSamples": 0,
+      "nearClipSamples": 0
+    }
+  },
+  "clones": [
+    {
+      "path": "clone-f5-systems-online.wav",
+      "text": "Systems online. The voice pipeline passed every deterministic audio gate.",
+      "seed": 1792,
+      "inference": {
+        "target_rms": 0.1,
+        "cross_fade_duration": 0.15,
+        "cfg_strength": 2.0,
+        "nfe_step": 32,
+        "speed": 1.0
+      },
+      "artifact": {
+        "bytes": 205138,
+        "sha256": "63e57ed2ee9ca816ad89096ac2df3f8b6cd053868fd6b11579294b7e331d7afe",
+        "channels": 1,
+        "sampleWidthBytes": 2,
+        "sampleRate": 22050,
+        "frames": 102547,
+        "durationSeconds": 4.651,
+        "peakDbfs": -8.1689,
+        "rmsDbfs": -24.884,
+        "exactClipSamples": 0,
+        "nearClipSamples": 0
+      }
+    },
+    {
+      "path": "clone-f5-synthetic-disclosure.wav",
+      "text": "This demonstration was cloned from a synthetic reference, not from a person.",
+      "seed": 4701,
+      "inference": {
+        "target_rms": 0.1,
+        "cross_fade_duration": 0.15,
+        "cfg_strength": 2.0,
+        "nfe_step": 32,
+        "speed": 1.0
+      },
+      "artifact": {
+        "bytes": 213606,
+        "sha256": "e03f07cac99d1a1a9341176afdd6fb105e9cba246918826b36eeff03f7d22aa4",
+        "channels": 1,
+        "sampleWidthBytes": 2,
+        "sampleRate": 22050,
+        "frames": 106781,
+        "durationSeconds": 4.843,
+        "peakDbfs": -8.6547,
+        "rmsDbfs": -24.715,
+        "exactClipSamples": 0,
+        "nearClipSamples": 0
+      }
+    }
+  ],
+  "cloneBackend": {
+    "name": "f5",
+    "packageVersion": "1.1.22",
+    "modelRepository": "SWivid/F5-TTS",
+    "modelName": "F5TTS_v1_Base",
+    "modelRevision": "84e5a410d9cead4de2f847e7c9369a6440bdfaca",
+    "checkpoint": "F5TTS_v1_Base/model_1250000.safetensors",
+    "checkpointSha256": "670900fd14e6c458b95da6e9ed317cdb20dbaf7a1c02ac06a05475a9d32b6a38",
+    "checkpointLicense": "CC-BY-NC-4.0"
+  },
+  "mastering": {
+    "input_gain_db": 0.0,
+    "peak_limit_dbfs": -1.0,
+    "lookahead_ms": 5.0,
+    "release_ms": 80.0,
+    "sample_rate": 22050
+  }
+}

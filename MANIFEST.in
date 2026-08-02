@@ -1,0 +1,3 @@
+include examples/cast.json
+include examples/lines.json
+recursive-include examples/audio *.json *.md *.wav
