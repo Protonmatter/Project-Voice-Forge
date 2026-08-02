@@ -1,0 +1,54 @@
+{
+  "$schema": "../../voforge/schemas/project-her.schema.json",
+  "schemaVersion": 1,
+  "project": {
+    "id": "project-her-example",
+    "name": "Project-Her Example",
+    "license": {
+      "id": "MIT",
+      "source": "../../LICENSE"
+    }
+  },
+  "intendedUse": "evaluation",
+  "model": {
+    "id": "edge-neural-service",
+    "backend": "edge",
+    "revision": "service-managed",
+    "source": "https://learn.microsoft.com/azure/ai-services/speech-service/",
+    "license": {
+      "id": "LicenseRef-Microsoft-Services-Agreement",
+      "source": "https://www.microsoft.com/servicesagreement",
+      "allowedUses": ["evaluation"],
+      "reviewRequired": true
+    },
+    "options": {}
+  },
+  "voices": {
+    "narrator": {
+      "backend": "edge",
+      "kind": "stock",
+      "revision": "service-managed",
+      "source": "Microsoft Edge neural voice catalog",
+      "license": {
+        "id": "LicenseRef-Microsoft-Services-Agreement",
+        "source": "https://www.microsoft.com/servicesagreement",
+        "allowedUses": ["evaluation"],
+        "reviewRequired": true
+      },
+      "selector": {
+        "voice": "en-US-AriaNeural"
+      }
+    }
+  },
+  "lines": "lines.json",
+  "output": {
+    "directory": "out",
+    "name": "id",
+    "jobs": 1,
+    "force": false,
+    "manifest": "project-her-run.json"
+  },
+  "mcp": {
+    "allowRender": false
+  }
+}

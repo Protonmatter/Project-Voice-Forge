@@ -416,6 +416,27 @@ class TestEvidence(unittest.TestCase):
                     gate=voforge.PcmGate(sample_rate=24000),
                 )
 
+    def test_published_audio_examples_match_manifest_and_pcm_gates(self):
+        audio_root = pathlib.Path(__file__).resolve().parent.parent / "examples" / "audio"
+        manifest = json.loads((audio_root / "manifest.json").read_text(encoding="utf-8"))
+        self.assertFalse(manifest["naturalPersonReference"])
+        entries = [manifest["reference"], *manifest["clones"]]
+        for entry in entries:
+            artifact = entry["artifact"]
+            path = audio_root / entry["path"]
+            failures = voforge.validate_pcm_artifact(
+                path,
+                artifact["sha256"],
+                voforge.PcmGate(sample_rate=artifact["sampleRate"]),
+                label=entry["path"],
+            )
+            self.assertEqual(failures, [])
+            actual = voforge.candidate_record(path, root=audio_root)
+            for key in ("bytes", "sha256", "channels", "sampleWidthBytes",
+                        "sampleRate", "frames", "durationSeconds", "peakDbfs",
+                        "rmsDbfs", "exactClipSamples", "nearClipSamples"):
+                self.assertEqual(actual[key], artifact[key], f"{entry['path']}: {key}")
+
 
 class TestPlan(unittest.TestCase):
     def test_plan_reports_without_writing(self):

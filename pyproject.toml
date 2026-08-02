@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "voforge"
-version = "0.5.0"
-description = "Batch neural voice-over generator with tones, emotional styles, and voice cloning"
+version = "0.6.0"
+description = "Project-Her and VOForge: licensed, evidence-producing neural voice orchestration"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["edge-tts>=6.1"]
 
 [project.optional-dependencies]
@@ -19,6 +20,11 @@ media = ["imageio-ffmpeg>=0.4"]  # bundled ffmpeg for --extract-ref/--record-ref
 
 [project.scripts]
 voforge = "voforge.cli:main"
+project-her = "voforge.project_her_cli:main"
+project-her-mcp = "voforge.project_her_mcp:main"
 
 [tool.setuptools]
-packages = ["voforge"]
+packages = ["voforge", "voforge.schemas"]
+
+[tool.setuptools.package-data]
+voforge = ["schemas/*.json"]
