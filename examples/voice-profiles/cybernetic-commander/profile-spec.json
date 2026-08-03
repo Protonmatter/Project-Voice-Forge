@@ -111,6 +111,47 @@
       }
     }
   },
+  "postProcessing": {
+    "status": "experimental A/B preset; never replaces the dry source automatically",
+    "utility": "master_voice.py",
+    "delivery": {
+      "sampleRateHz": 24000,
+      "channels": 1,
+      "bitsPerSample": 24,
+      "encoding": "integer PCM WAV"
+    },
+    "timingAndPitch": {
+      "tempoScale": 0.93,
+      "cadenceSlowdownPercent": 7,
+      "pitchSemitones": -0.75,
+      "formants": "Rubber Band preserved mode"
+    },
+    "equalization": [
+      {"frequencyHz": 115, "gainDb": 1.7, "q": 0.85, "purpose": "controlled chest weight"},
+      {"frequencyHz": 310, "gainDb": -2.2, "q": 1.1, "purpose": "muddiness reduction"},
+      {"frequencyHz": 3200, "gainDb": 1.5, "q": 0.8, "purpose": "consonant presence"},
+      {"frequencyHz": 4700, "gainDb": 0.9, "q": 1.1, "purpose": "upper consonant definition"}
+    ],
+    "dynamics": {
+      "compressor": {"mode": "downward RMS", "thresholdLinear": 0.05, "ratio": 3, "attackMs": 8, "releaseMs": 110, "makeupDb": 2},
+      "saturation": {"type": "tanh", "threshold": 0.85, "output": 0.98, "parameter": 0.8, "oversample": 4}
+    },
+    "loudness": {
+      "targetLufs": -16.5,
+      "toleranceLu": 0.05,
+      "truePeakCeilingDbtp": -1,
+      "normalizerSafetyMarginDb": 0.1,
+      "maximumCalibrationPasses": 4
+    },
+    "promotionGates": [
+      "preserve the dry source for rollback and A/B",
+      "verify 24 kHz mono PCM24 delivery",
+      "measure integrated loudness and true peak from the delivered file",
+      "compare dry and mastered ASR output",
+      "require human intelligibility and timbre approval"
+    ],
+    "knownRisk": "formant-preserving time/pitch processing can reduce intelligibility even when mastering metrics pass"
+  },
   "adapter": {
     "backend": "f5",
     "displayField": "text",

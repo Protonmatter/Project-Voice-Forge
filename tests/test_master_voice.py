@@ -1,0 +1,143 @@
+"""Offline contract tests for the Cybernetic Commander mastering utility."""
+import importlib.util
+import json
+import pathlib
+import struct
+import sys
+import tempfile
+import unittest
+
+
+SCRIPT = (
+    pathlib.Path(__file__).parents[1]
+    / "examples"
+    / "voice-profiles"
+    / "cybernetic-commander"
+    / "master_voice.py"
+)
+SPEC = importlib.util.spec_from_file_location("cybernetic_master_voice", SCRIPT)
+master_voice = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = master_voice
+SPEC.loader.exec_module(master_voice)
+
+
+class TestCyberneticMastering(unittest.TestCase):
+    def test_preset_encodes_requested_transform(self):
+        preset = master_voice.MasteringPreset()
+        chain = master_voice.build_transform_filter(preset)
+        self.assertAlmostEqual(preset.pitch_scale, 2 ** (-0.75 / 12), places=12)
+        self.assertIn("tempo=0.93", chain)
+        self.assertIn("formant=preserved", chain)
+        self.assertIn("equalizer=f=115", chain)
+        self.assertIn("equalizer=f=310", chain)
+        self.assertIn("equalizer=f=3200", chain)
+        self.assertIn("equalizer=f=4700", chain)
+        self.assertIn("acompressor=threshold=0.05:ratio=3", chain)
+        self.assertIn("asoftclip=type=tanh", chain)
+        self.assertTrue(chain.endswith("aresample=24000"))
+
+    def test_loudnorm_parser_uses_last_complete_measurement(self):
+        first = {
+            "input_i": "-20.0",
+            "input_tp": "-3.0",
+            "input_lra": "2.0",
+            "input_thresh": "-30.0",
+            "target_offset": "0.1",
+        }
+        second = dict(first, input_i="-16.51", input_tp="-1.09")
+        text = "prefix\n{}\nnoise\n{}\nsuffix".format(
+            json.dumps(first), json.dumps(second)
+        )
+        self.assertEqual(master_voice.parse_loudnorm_json(text), second)
+
+    def test_loudnorm_parser_rejects_incomplete_output(self):
+        with self.assertRaisesRegex(ValueError, "did not contain"):
+            master_voice.parse_loudnorm_json("no measurement")
+        with self.assertRaisesRegex(ValueError, "missing"):
+            master_voice.parse_loudnorm_json('{"input_i": "-16.5"}')
+
+    def test_setpoint_compensates_measured_short_form_error(self):
+        self.assertAlmostEqual(
+            master_voice.next_loudness_setpoint(-16.5, -16.5, -16.72),
+            -16.28,
+        )
+
+    def test_setpoint_interpolates_bracketing_measurements(self):
+        self.assertAlmostEqual(
+            master_voice.next_loudness_setpoint(
+                -16.27, -16.5, -16.42, -16.35, -16.58
+            ),
+            -16.31,
+        )
+
+    def test_inspects_extensible_pcm24_wav(self):
+        # WAVE_FORMAT_EXTENSIBLE with the PCM subtype, matching FFmpeg PCM24.
+        pcm_guid = bytes.fromhex("0100000000001000800000aa00389b71")
+        fmt = struct.pack(
+            "<HHIIHHHHI16s",
+            0xFFFE,
+            1,
+            24000,
+            72000,
+            3,
+            24,
+            22,
+            24,
+            4,
+            pcm_guid,
+        )
+        frames = 240
+        data = b"\0" * (frames * 3)
+        riff_size = 4 + 8 + len(fmt) + 8 + len(data)
+        payload = (
+            b"RIFF"
+            + struct.pack("<I", riff_size)
+            + b"WAVE"
+            + b"fmt "
+            + struct.pack("<I", len(fmt))
+            + fmt
+            + b"data"
+            + struct.pack("<I", len(data))
+            + data
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "test.wav"
+            path.write_bytes(payload)
+            actual = master_voice.inspect_pcm_wav(path)
+        self.assertEqual(actual["channels"], 1)
+        self.assertEqual(actual["sampleRateHz"], 24000)
+        self.assertEqual(actual["bitsPerSample"], 24)
+        self.assertEqual(actual["frames"], frames)
+        self.assertAlmostEqual(actual["durationSeconds"], 0.01)
+
+    def test_refuses_unsafe_or_invalid_paths_before_ffmpeg(self):
+        preset = master_voice.MasteringPreset()
+        with tempfile.TemporaryDirectory() as directory:
+            source = pathlib.Path(directory) / "source.wav"
+            source.write_bytes(b"not used")
+            with self.assertRaisesRegex(ValueError, "must differ"):
+                master_voice.master_voice(
+                    source, source, source.with_suffix(".json"), "ffmpeg", preset
+                )
+            with self.assertRaisesRegex(ValueError, r"\.wav"):
+                master_voice.master_voice(
+                    source,
+                    pathlib.Path(directory) / "output.mp3",
+                    pathlib.Path(directory) / "output.json",
+                    "ffmpeg",
+                    preset,
+                )
+            output = pathlib.Path(directory) / "output.wav"
+            output.write_bytes(b"preserve me")
+            with self.assertRaisesRegex(FileExistsError, "--force"):
+                master_voice.master_voice(
+                    source,
+                    output,
+                    pathlib.Path(directory) / "output.json",
+                    "ffmpeg",
+                    preset,
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()

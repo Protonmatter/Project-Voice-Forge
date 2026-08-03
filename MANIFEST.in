@@ -13,6 +13,7 @@ include examples/voice-profiles/cybernetic-commander/profile-spec.json
 include examples/voice-profiles/cybernetic-commander/calibration-lines.json
 include examples/voice-profiles/cybernetic-commander/timed-dialogue.json
 include examples/voice-profiles/cybernetic-commander/render_timed_dialogue.py
+include examples/voice-profiles/cybernetic-commander/master_voice.py
 include examples/voice-profiles/cybernetic-commander/reference-manifest.json
 include examples/voice-profiles/cybernetic-commander/reference-cybernetic-commander.wav
 include examples/voice-profiles/cybernetic-commander/sources/generated-directive.mp3

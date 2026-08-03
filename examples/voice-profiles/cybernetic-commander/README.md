@@ -54,3 +54,31 @@ padding, applies a 20 ms terminal release when a model part ends active, and
 accounts for retained quiet samples when inserting each declared break. It does
 not resample or pitch-shift voiced audio. Timed candidates remain under ignored
 out/ until manually approved.
+
+## Experimental mastering A/B
+
+`master_voice.py` applies the profile's measured post-processing preset to an
+existing dry WAV without replacing that source. It requires an FFmpeg build
+with the Rubber Band, equalizer, compressor, soft-clip, resampler, and EBU R128
+`loudnorm` filters. Pass an executable explicitly when FFmpeg is not on `PATH`:
+
+    python examples\voice-profiles\cybernetic-commander\master_voice.py ^
+      examples\voice-profiles\cybernetic-commander\out\dry.wav ^
+      examples\voice-profiles\cybernetic-commander\out\dry-mastered.wav ^
+      --ffmpeg C:\path\to\ffmpeg.exe
+
+The default preset slows cadence by 7%, lowers pitch by 0.75 semitone with
+Rubber Band formant preservation, applies documented 115 Hz/310 Hz/presence EQ,
+3:1 RMS compression, and oversampled tanh saturation, then iteratively
+calibrates a 24 kHz mono PCM24 result to -16.5 LUFS with a -1.0 dBTP ceiling.
+The normalizer reserves 0.1 dB of true-peak margin. The script refuses to
+replace an existing WAV or manifest unless `--force` is supplied and records
+input/output hashes, exact filters, calibration attempts, format, and measured
+loudness in the adjacent JSON manifest.
+
+Passing mastering metrics is not a promotion gate. In the local acceptance
+trial, formant-preserving pitch/time processing substantially reduced the
+cached Whisper tiny.en transcription accuracy even though format, loudness,
+true peak, and clipping checks passed. Every candidate therefore requires a
+dry/mastered A/B, an intelligibility comparison, and human listening review.
+Generated masters and manifests remain ignored under `out/`.
