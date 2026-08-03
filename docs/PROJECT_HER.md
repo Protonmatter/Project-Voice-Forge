@@ -60,6 +60,16 @@ It reuses the synthetic Kokoro reference and records the official F5 checkpoint
 revision, checkpoint hash, exact reference transcript, inference speed, seed,
 asset notice, and consent boundary.
 
+The Cybernetic Commander example under examples/voice-profiles is a separately
+licensed multi-clip reference pack. It records the source hashes, deterministic
+reference build, exact composite transcript, user authorization assertion, and
+mandatory release review without changing the anonymous F5 example.
+
+Lines may provide `spokenText` for pronunciation-only spellings while retaining
+the normal `text` for subtitles and dialogue records. Project-Her includes the
+line source hash in each run, and VOForge content-addressed naming uses the
+spoken form so a pronunciation change cannot reuse an older artifact.
+
 The important fields are:
 
 - `intendedUse`: `evaluation`, `non-commercial`, or `commercial`;

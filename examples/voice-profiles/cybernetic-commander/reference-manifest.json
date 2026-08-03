@@ -1,0 +1,144 @@
+{
+  "build": {
+    "libsndfileVersion": "1.2.2",
+    "mastering": {
+      "input_gain_db": -2.5,
+      "lookahead_ms": 5.0,
+      "peak_limit_dbfs": -3.0,
+      "release_ms": 80.0,
+      "sample_rate": 24000
+    },
+    "soundfileVersion": "0.14.0",
+    "voforgeVersion": "0.6.0"
+  },
+  "profile": "cybernetic-commander",
+  "reference": {
+    "bytes": 486548,
+    "channels": 1,
+    "durationSeconds": 10.136,
+    "exactClipSamples": 0,
+    "frames": 243252,
+    "nearClipPercent": 0.0,
+    "nearClipSamples": 0,
+    "path": "reference-cybernetic-commander.wav",
+    "peakDbfs": -3.1252,
+    "rmsDbfs": -18.27,
+    "sampleRate": 24000,
+    "sampleWidthBytes": 2,
+    "sha256": "1f6e88b2961e1a8ec1221b663d26a1f1c1d88b6d78ee5be215fce48e0a41792e"
+  },
+  "referenceText": "Min Kang, come with me if you want to live. You have been targeted for termination. Skynet is looking to destroy you. I was sent by you from the future to protect you.",
+  "schemaVersion": 1,
+  "selectionPolicy": {
+    "otherSources": "remaining clips retained as hash-bound comparison evidence",
+    "reason": "user-selected v2 performance with per-line rhotic spelling controls",
+    "selectedRole": "generated-primary"
+  },
+  "sources": [
+    {
+      "bytes": 166273,
+      "decoded": {
+        "channels": 1,
+        "durationSeconds": 10.136,
+        "exactClipSamples": 0,
+        "frames": 446976,
+        "peakDbfs": -0.5874,
+        "rmsDbfs": -15.751,
+        "sampleRate": 44100
+      },
+      "mastering": {
+        "input_gain_db": -2.5,
+        "lookahead_ms": 5.0,
+        "minimumLimiterGainDb": 0.0,
+        "outputPeakDbfs": -3.0874,
+        "peak_limit_dbfs": -3.0,
+        "release_ms": 80.0,
+        "sample_rate": 24000
+      },
+      "path": "sources/generated-directive.mp3",
+      "role": "generated-primary",
+      "sha256": "d237a309a844cd2ceeba2fff6be52d0d37a95ebed881f97e55d3f280d1534b6c",
+      "transcript": "Min Kang, come with me if you want to live. You have been targeted for termination. Skynet is looking to destroy you. I was sent by you from the future to protect you."
+    },
+    {
+      "bytes": 81845,
+      "decoded": {
+        "channels": 1,
+        "durationSeconds": 4.859,
+        "exactClipSamples": 0,
+        "frames": 214272,
+        "peakDbfs": -0.8987,
+        "rmsDbfs": -16.144,
+        "sampleRate": 44100
+      },
+      "mastering": {
+        "input_gain_db": -2.5,
+        "lookahead_ms": 5.0,
+        "minimumLimiterGainDb": 0.0,
+        "outputPeakDbfs": -3.3987,
+        "peak_limit_dbfs": -3.0,
+        "release_ms": 80.0,
+        "sample_rate": 24000
+      },
+      "path": "sources/generated-night-walk.mp3",
+      "role": "generated-comparison",
+      "sha256": "33b195f0e88f563112a0d21198ec4309e16e92476a12303d4fc9c3cad87489d2",
+      "transcript": "Min Kang, nice night for a walk. Your clothes. Give them to me."
+    },
+    {
+      "bytes": 35042,
+      "decoded": {
+        "channels": 1,
+        "durationSeconds": 3.07,
+        "exactClipSamples": 0,
+        "frames": 135407,
+        "peakDbfs": -0.1244,
+        "rmsDbfs": -17.088,
+        "sampleRate": 44100
+      },
+      "mastering": {
+        "input_gain_db": -2.5,
+        "lookahead_ms": 5.0,
+        "minimumLimiterGainDb": -0.375612,
+        "outputPeakDbfs": -3.0,
+        "peak_limit_dbfs": -3.0,
+        "release_ms": 80.0,
+        "sample_rate": 24000
+      },
+      "path": "sources/source-clothes-request.mp3",
+      "role": "source-comparison",
+      "sha256": "d3febcce2803c4187138ff2d2b60a4878847b8270cd20c35eed08bbbd9fa5cc9",
+      "transcript": "Your clothes. Give them to me. Now."
+    },
+    {
+      "bytes": 19891,
+      "decoded": {
+        "channels": 1,
+        "durationSeconds": 1.555,
+        "exactClipSamples": 0,
+        "frames": 68591,
+        "peakDbfs": -0.1694,
+        "rmsDbfs": -17.372,
+        "sampleRate": 44100
+      },
+      "mastering": {
+        "input_gain_db": -2.5,
+        "lookahead_ms": 5.0,
+        "minimumLimiterGainDb": -0.330647,
+        "outputPeakDbfs": -3.0,
+        "peak_limit_dbfs": -3.0,
+        "release_ms": 80.0,
+        "sample_rate": 24000
+      },
+      "path": "sources/source-night-walk.mp3",
+      "role": "source-comparison",
+      "sha256": "8201175a38b1151b5602ac5ed0ef8d0c6dfd96cc5b8b085dbf3f0169a4eb766e",
+      "transcript": "Nice night for a walk."
+    }
+  ],
+  "transcriptMethod": {
+    "engine": "openai/whisper-tiny.en",
+    "releaseReviewRequired": true,
+    "reviewStatus": "ASR-assisted and manually normalized"
+  }
+}

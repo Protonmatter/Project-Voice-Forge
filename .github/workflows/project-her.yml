@@ -46,6 +46,8 @@ jobs:
           project-her plan --config .project-her-smoke/project-her.json
           project-her validate --config examples/f5-project-her.json
           project-her plan --config examples/f5-project-her.json
+          project-her validate --config examples/voice-profiles/cybernetic-commander/project-her.json
+          project-her plan --config examples/voice-profiles/cybernetic-commander/project-her.json
 
       - name: Build distributions
         if: matrix.python == '3.12'
@@ -58,6 +60,7 @@ jobs:
           tar -tf dist/voforge-0.6.0.tar.gz | grep 'voforge/schemas/project-her.schema.json'
           tar -tf dist/voforge-0.6.0.tar.gz | grep 'examples/project-her/project-her.json'
           tar -tf dist/voforge-0.6.0.tar.gz | grep 'examples/f5-project-her.json'
+          tar -tf dist/voforge-0.6.0.tar.gz | grep 'examples/voice-profiles/cybernetic-commander/project-her.json'
 
       - name: Upload distributions
         if: matrix.python == '3.12'

@@ -1,8 +1,10 @@
 import json
 import pathlib
+import runpy
 import tempfile
 import unittest
 
+from voforge.audio import sha256_file
 from voforge.project_her import ProjectHerError, ProjectHerHarness, scaffold_project
 from voforge.project_her_mcp import ProjectHerMcpServer
 
@@ -129,6 +131,66 @@ class TestProjectHerValidation(unittest.TestCase):
             result["summary"]["voices"][0]["sourceSha256"],
             "da932ec098079291273491a59115c2fc0d2d9f7d76c621e466ca2e9e9c506b2f",
         )
+
+    def test_checked_in_cybernetic_commander_profile_is_hash_bound(self):
+        root = pathlib.Path(__file__).parents[1]
+        profile_root = root / "examples" / "voice-profiles" / "cybernetic-commander"
+        harness = ProjectHerHarness.load(profile_root / "project-her.json")
+        self.assertEqual(harness.validate(), [])
+        result = harness.plan()
+        self.assertEqual(result["summary"]["intendedUse"], "non-commercial")
+        self.assertEqual(result["rows"][0]["prosody"]["seed"], 260803)
+        self.assertEqual(result["rows"][0]["name"], "commander-systems-ready-v2-260803")
+        self.assertNotIn("spokenText", result["rows"][0])
+        expected = "1f6e88b2961e1a8ec1221b663d26a1f1c1d88b6d78ee5be215fce48e0a41792e"
+        self.assertEqual(result["summary"]["voices"][0]["sourceSha256"], expected)
+
+        manifest = json.loads(
+            (profile_root / "reference-manifest.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(len(manifest["sources"]), 4)
+        for source in manifest["sources"]:
+            self.assertEqual(
+                sha256_file(profile_root / source["path"]),
+                source["sha256"],
+            )
+        self.assertEqual(manifest["reference"]["sha256"], expected)
+        self.assertEqual(
+            harness.config["voices"]["cybernetic-commander"]["selector"]["refText"],
+            manifest["referenceText"],
+        )
+        self.assertEqual(manifest["reference"]["sampleRate"], 24000)
+        self.assertEqual(manifest["reference"]["channels"], 1)
+        self.assertEqual(manifest["reference"]["exactClipSamples"], 0)
+        self.assertEqual(manifest["reference"]["nearClipSamples"], 0)
+        self.assertTrue(
+            (root / "docs" / "consents" / "cybernetic-commander.md").is_file()
+        )
+        spec = json.loads((profile_root / "profile-spec.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            spec["pacing"]["targetWordsPerMinute"],
+            {"minimum": 90, "maximum": 100},
+        )
+        self.assertIsNone(spec["pacing"]["modelSpeed"])
+        self.assertEqual(
+            spec["baselineMeasurements"]["artifactSha256"],
+            "ad7c49e389960ce71c5b951d45bb486e39e29756b9884d62032e3ec3d235ad3a",
+        )
+        self.assertEqual(spec["acousticTargets"]["fundamentalFrequencyHz"]["mean"], 90)
+        self.assertEqual(spec["acousticTargets"]["normalizedPairwiseVariabilityIndexMaximum"], 35)
+        calibration = json.loads(
+            (profile_root / "calibration-lines.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(len(calibration), 4)
+        self.assertTrue(all(row.get("spokenText") for row in calibration))
+
+        renderer = runpy.run_path(str(profile_root / "render_timed_dialogue.py"))
+        self.assertEqual(
+            pathlib.Path(renderer["REFERENCE"]),
+            profile_root / "reference-cybernetic-commander.wav",
+        )
+        self.assertEqual(renderer["REFERENCE_SHA256"], expected)
+        self.assertEqual(renderer["REFERENCE_TEXT"], manifest["referenceText"])
 
 
 class TestProjectHerRender(unittest.TestCase):

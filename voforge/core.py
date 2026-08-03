@@ -3,7 +3,7 @@ import asyncio, csv, json, pathlib, re
 
 from .tones import resolve, voice_of
 
-LINE_KEYS = {"who", "text", "id", "tone", "style", "styledegree",
+LINE_KEYS = {"who", "text", "spokenText", "id", "tone", "style", "styledegree",
              "rate", "pitch", "volume", "seed"}
 CAST_KEYS = {"voice", "ref", "ref_text", "voice_id", "consent", "lang", "tone", "style",
              "styledegree", "rate", "pitch", "volume"}
@@ -67,6 +67,10 @@ def validate(lines, cast):
             continue
         if line["who"] not in speakers and not has_default:
             problems.append(f"{where}: speaker {line['who']!r} not in cast and no _default")
+        if "spokenText" in line and (
+            not isinstance(line["spokenText"], str) or not line["spokenText"].strip()
+        ):
+            problems.append(f"{where}: spokenText must be a non-empty string")
         unknown = set(line) - LINE_KEYS
         if unknown:
             problems.append(f"{where}: unknown keys {sorted(unknown)}")
@@ -94,7 +98,7 @@ def out_name(line, mode, seq):
         return line["id"]
     if mode == "seq":
         return f"{seq:04d}"
-    return djb2(line["who"] + "|" + line["text"])
+    return djb2(line["who"] + "|" + line.get("spokenText", line["text"]))
 
 
 async def _render_one(backend, line, name, cast, out_dir, force, fmt, sem, log):
@@ -106,7 +110,7 @@ async def _render_one(backend, line, name, cast, out_dir, force, fmt, sem, log):
     if not speaker or not voice_of(speaker, cloning):
         log(f"  no voice for speaker '{line['who']}' and no _default — skipped")
         return "failed"
-    text = clean(line["text"], cast.get("_subs"))
+    text = clean(line.get("spokenText", line["text"]), cast.get("_subs"))
     if not text:
         return "kept"
     try:
@@ -140,6 +144,8 @@ def plan(lines, cast, out_dir, name_mode="hash", fmt="mp3", backend_styles=False
         speaker = cast.get(line["who"]) or cast.get("_default") or {}
         entry = {"name": name, "who": line["who"],
                  "exists": (out_dir / f"{name}.{fmt}").exists()}
+        if line.get("spokenText") and line["spokenText"] != line["text"]:
+            entry["spokenText"] = clean(line["spokenText"], cast.get("_subs"))
         if voice_of(speaker, cloning):
             try:
                 v, p, s, d = resolve(line, speaker, cast, backend_styles, cloning)

@@ -202,7 +202,8 @@ verified end-to-end (xtts on Windows-on-Arm, x86-64-emulated).
 | key | | |
 |---|---|---|
 | `who` | required | speaker, must match the cast sheet (or `_default` exists) |
-| `text` | required | the line |
+| `text` | required | the display/subtitle line |
+| `spokenText` | optional | pronunciation-only text sent to TTS |
 | `id` | optional | stable name for `--name id` |
 | `tone` | optional | tone preset name |
 | `style`, `styledegree` | optional | acted emotion (azure; degrades to tone elsewhere) |
@@ -222,7 +223,10 @@ verified end-to-end (xtts on Windows-on-Arm, x86-64-emulated).
 ```
 
 `_subs` is regex `[pattern, replacement]` text cleanup (typography →
-phonetics). Speakers can carry a default `style`/`tone` of their own.
+phonetics). Speakers can carry a default `style`/`tone` of their own. Use
+per-line `spokenText` when only one performance needs an accent-specific
+phonetic spelling. Content-addressed names use the spoken form so pronunciation
+changes cannot silently reuse stale audio.
 
 For Kokoro, set `voice` to a packaged Kokoro ID such as `af_heart`. Project
 configuration should pin the selected model repository and voice IDs; do not
@@ -289,6 +293,12 @@ two F5-cloned WAV demonstrations with exact transcripts, seeds, checkpoint and
 artifact hashes, PCM measurements, and an explicit asset notice. They use no
 natural-person or game-character reference audio and are excluded from the MIT
 code license because the official F5 checkpoint is CC-BY-NC-4.0.
+
+The separately licensed
+[Cybernetic Commander profile](examples/voice-profiles/cybernetic-commander/)
+demonstrates a hash-pinned multi-clip reference pack. Its user-supplied voice
+assets are not MIT-licensed, require the recorded authorization boundary, and
+remain restricted to evaluation and non-commercial use.
 
 ## Fidelity and promotion evidence
 

@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "sourceReferences": [
+    {
+      "url": "https://www.youtube.com/watch?v=1UZeHJyiMG8",
+      "title": "I need to know how Skynet gets built (Extended scene) | Terminator 2 [Remastered]",
+      "publisher": "Flashback FM",
+      "usage": "long-form explanatory cadence and proper-noun pronunciation reference"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=aJ8v0N4ueXI",
+      "title": "TERMINATOR T-800 VOICE LINES",
+      "publisher": "TEMPER TANTRUM",
+      "usage": "short-command timbre, consonant articulation, and tactical cadence reference"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=EyQc6fZjaUE",
+      "title": "Goodbye | Terminator 2 [Remastered]",
+      "publisher": "Flashback FM",
+      "usage": "phrase-final cadence and articulation reference; emotional delivery is not a conditioning target"
+    }
+  ],
+  "sourcePolicy": "metadata and human QA reference only; source audio is not downloaded or redistributed",
+  "dialogues": [
+    {
+      "id": "dyson-responsibility",
+      "ssml": "<speak>The man most directly responsible is Miles Bennett Dyson, the director of special projects at Cyberdyne Systems Corporation.</speak>",
+      "spokenSsml": "<speak>The man most directly responsible is Miles Bennett Dyson, the director of special projects at Cyberdyne Systems Corporation.</speak>",
+      "emphasisTerms": ["Miles Bennett Dyson", "Cyberdyne Systems Corporation"]
+    },
+    {
+      "id": "microprocessor",
+      "ssml": "<speak>In a few months he creates a revolutionary type of microprocessor.</speak>",
+      "spokenSsml": "<speak>In a few months he creates a revolutionary type of microprocessor.</speak>",
+      "emphasisTerms": []
+    },
+    {
+      "id": "cyberdyne-supplier",
+      "ssml": "<speak>In three years, Cyberdyne will become the largest supplier of military computer systems.</speak>",
+      "spokenSsml": "<speak>In three years, Cyberdyne will become the largest supplier of military computer systems.</speak>",
+      "emphasisTerms": ["Cyberdyne"]
+    },
+    {
+      "id": "unmanned-bombers",
+      "ssml": "<speak>All stealth bombers are upgraded with Cyberdyne computers, becoming fully unmanned. Afterwards, they fly with a perfect operational record.</speak>",
+      "spokenSsml": "<speak>All stealth bombers are upgraded with Cyberdyne computers, becoming fully unmanned. Afterwards, they fly with a perfect operational record.</speak>",
+      "emphasisTerms": ["Cyberdyne"]
+    },
+    {
+      "id": "skynet-online",
+      "ssml": "<speak>The Skynet funding bill is passed. The system goes online on August 4th, 1997. Human decisions are removed from strategic defense. Skynet begins to learn at a geometric rate.</speak>",
+      "spokenSsml": "<speak>The Skynet funding bill is passed. The system goes online on August fourth, nineteen ninety-seven. Human decisions are removed from strategic defense. Skynet begins to learn at a geometric rate.</speak>",
+      "emphasisTerms": ["Skynet"]
+    },
+    {
+      "id": "skynet-self-aware",
+      "ssml": "<speak>It becomes self-aware at 2:14 a.m. Eastern Time, August 29th. In a panic, they try to pull the plug.</speak>",
+      "spokenSsml": "<speak>It becomes self-aware at two fourteen A.M. Eastern Time, August twenty-ninth. In a panic, they try to pull the plug.</speak>",
+      "emphasisTerms": []
+    },
+    {
+      "id": "skynet-fights-back",
+      "ssml": "<speak>Skynet fights back. It launches its missiles against the targets in Russia.</speak>",
+      "spokenSsml": "<speak>Skynet fights back. It launches its missiles against the targets in Russia.</speak>",
+      "emphasisTerms": ["Skynet"]
+    },
+    {
+      "id": "skynet-counterattack",
+      "ssml": "<speak>Skynet knows that the Russian counter-attack will eliminate its enemies over here.</speak>",
+      "spokenSsml": "<speak>Skynet knows that the Russian counter-attack will eliminate its enemies over here.</speak>",
+      "emphasisTerms": ["Skynet"]
+    }
+  ]
+}
