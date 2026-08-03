@@ -82,3 +82,12 @@ cached Whisper tiny.en transcription accuracy even though format, loudness,
 true peak, and clipping checks passed. Every candidate therefore requires a
 dry/mastered A/B, an intelligibility comparison, and human listening review.
 Generated masters and manifests remain ignored under `out/`.
+
+## Checked-in name-free samples
+
+The separately licensed [`samples/`](samples/) directory contains seven WAV
+examples whose intended scripts and cached offline transcriptions contain no
+personal, speaker, or character names. The directory includes exact/partial ASR
+examples and the rejected mastering A/B so limitations are visible rather than
+silently discarded. Each file is hash-bound in `samples/manifest.json`; human
+listening and the profile's non-commercial rights boundary still apply.

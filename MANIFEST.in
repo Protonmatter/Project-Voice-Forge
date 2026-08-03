@@ -20,6 +20,7 @@ include examples/voice-profiles/cybernetic-commander/sources/generated-directive
 include examples/voice-profiles/cybernetic-commander/sources/generated-night-walk.mp3
 include examples/voice-profiles/cybernetic-commander/sources/source-clothes-request.mp3
 include examples/voice-profiles/cybernetic-commander/sources/source-night-walk.mp3
+recursive-include examples/voice-profiles/cybernetic-commander/samples *.md *.json *.wav
 prune examples/audio
 include examples/audio/NOTICE.md
 include examples/audio/README.md

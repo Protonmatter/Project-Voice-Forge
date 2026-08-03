@@ -1,5 +1,6 @@
 """Offline contract tests for the Cybernetic Commander mastering utility."""
 import importlib.util
+import hashlib
 import json
 import pathlib
 import struct
@@ -22,6 +23,37 @@ SPEC.loader.exec_module(master_voice)
 
 
 class TestCyberneticMastering(unittest.TestCase):
+    def test_checked_in_name_free_samples_are_hash_bound(self):
+        sample_dir = SCRIPT.parent / "samples"
+        manifest = json.loads(
+            (sample_dir / "manifest.json").read_text(encoding="utf-8")
+        )
+        expected = {
+            "ac789-flight-path.wav",
+            "air-conditioner-dry.wav",
+            "air-conditioner-mastered.wav",
+            "api-version-protocol.wav",
+            "coffee-invitation.wav",
+            "daddy-question.wav",
+            "quarterly-revenue.wav",
+        }
+        self.assertEqual({row["path"] for row in manifest["samples"]}, expected)
+        forbidden = ("min kang", "bob", "miles", "dyson", "skynet", "cyberdyne", "polaris")
+        for row in manifest["samples"]:
+            path = sample_dir / row["path"]
+            self.assertTrue(path.is_file())
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), row["artifact"]["sha256"])
+            actual = master_voice.inspect_pcm_wav(path)
+            self.assertEqual(actual["channels"], row["artifact"]["channels"])
+            self.assertEqual(actual["sampleRateHz"], row["artifact"]["sampleRate"])
+            self.assertEqual(actual["bitsPerSample"], row["artifact"]["bitsPerSample"])
+            self.assertEqual(actual["frames"], row["artifact"]["frames"])
+            self.assertEqual(row["artifact"]["exactClipSamples"], 0)
+            self.assertEqual(row["qa"]["spokenNames"], [])
+            self.assertEqual(row["qa"]["nameScreening"], "pass")
+            screened = "{} {}".format(row["intendedText"], row["offlineAsr"]).lower()
+            self.assertFalse(any(term in screened for term in forbidden))
+
     def test_preset_encodes_requested_transform(self):
         preset = master_voice.MasteringPreset()
         chain = master_voice.build_transform_filter(preset)
