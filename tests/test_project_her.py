@@ -3,8 +3,10 @@ import pathlib
 import runpy
 import tempfile
 import unittest
+from unittest import mock
 
-from voforge.audio import sha256_file
+from voforge.audio import sha256_file, write_pcm16_mono
+from voforge.backends import FakeBackend
 from voforge.project_her import ProjectHerError, ProjectHerHarness, scaffold_project
 from voforge.project_her_mcp import ProjectHerMcpServer
 
@@ -266,6 +268,109 @@ class TestProjectHerMcp(unittest.TestCase):
             payload = response["result"]["structuredContent"]
             self.assertNotIn("selector", payload["voices"][0])
             self.assertEqual(payload["voices"][0]["revision"], "1")
+
+
+class CountingFakeBackend(FakeBackend):
+    constructions = 0
+
+    def __init__(self):
+        super().__init__()
+        type(self).constructions += 1
+
+
+class WavRecordingFakeBackend(FakeBackend):
+    """A fake wav backend that keeps F5/Kokoro-style records with a sentinel
+    metric, to prove the manifest reuses in-process records instead of
+    re-decoding the file from disk."""
+
+    ext = "wav"
+
+    def __init__(self):
+        super().__init__()
+        self.records = {}
+
+    async def synth(self, text, voice, prosody, style, degree, out_path):
+        write_pcm16_mono(out_path, [0.0, 0.25, -0.25], 22050)
+        self.records[str(out_path)] = {
+            "output": {"sampleRate": 22050, "rmsDbfs": -999.999},   # sentinel
+            "sha256": sha256_file(out_path),
+        }
+
+
+class TestProjectHerCaching(unittest.TestCase):
+    def call(self, server, request_id, name):
+        return server.handle({
+            "jsonrpc": "2.0", "id": request_id, "method": "tools/call",
+            "params": {"name": name, "arguments": {}},
+        })["result"]["structuredContent"]
+
+    def initialize(self, server):
+        server.handle({
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                       "clientInfo": {"name": "test", "version": "1"}},
+        })
+        server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def test_mcp_harness_cache_sees_config_edits(self):
+        with tempfile.TemporaryDirectory() as td:
+            config_path = write_project(td)
+            server = ProjectHerMcpServer(config_path)
+            self.initialize(server)
+            self.assertTrue(self.call(server, 2, "project_her_validate")["valid"])
+            first = server._harness()
+            self.assertIs(first, server._harness())            # unchanged bytes → same harness
+            broken = project_config()
+            broken["intendedUse"] = "unknown-use"
+            config_path.write_text(json.dumps(broken, indent=2) + "\n", encoding="utf-8")
+            result = self.call(server, 3, "project_her_validate")
+            self.assertFalse(result["valid"])                  # edit invalidates the cache
+            self.assertIsNot(first, server._harness())
+
+    def test_mcp_render_constructs_backend_once_across_calls(self):
+        with tempfile.TemporaryDirectory() as td:
+            config_path = write_project(td, project_config(allow_render=True))
+            server = ProjectHerMcpServer(config_path, allow_render=True)
+            self.initialize(server)
+            CountingFakeBackend.constructions = 0
+            with mock.patch.dict("voforge.project_her.BACKENDS",
+                                 {"fake": CountingFakeBackend}):
+                for request_id in (2, 3):
+                    response = server.handle({
+                        "jsonrpc": "2.0", "id": request_id, "method": "tools/call",
+                        "params": {"name": "project_her_render",
+                                   "arguments": {"confirm": True}},
+                    })
+                    self.assertFalse(response["result"]["isError"])
+            self.assertEqual(CountingFakeBackend.constructions, 1)
+
+    def test_validation_result_is_cached_until_inputs_change(self):
+        with tempfile.TemporaryDirectory() as td:
+            harness = ProjectHerHarness.load(write_project(td))
+            self.assertEqual(harness.validate(), [])
+            with mock.patch.object(harness, "_validate_uncached",
+                                   side_effect=AssertionError("should be cached")):
+                self.assertEqual(harness.validate(), [])
+            lines_path = pathlib.Path(td) / "lines.json"
+            lines_path.write_text(json.dumps([{"who": "ghost", "text": "boo"}]) + "\n",
+                                  encoding="utf-8")
+            self.assertTrue(harness.validate())                # lines edit re-validates
+
+
+class TestArtifactRecordReuse(unittest.TestCase):
+    def test_manifest_reuses_records_from_this_render_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            harness = ProjectHerHarness.load(write_project(td))
+            backend = WavRecordingFakeBackend()
+            first = harness.render(backend=backend)
+            self.assertEqual(first["artifacts"][0]["rmsDbfs"], -999.999)
+            # Second render with the same (cached-style) backend instance: the
+            # file is kept, its record predates this render, so honest metrics
+            # come from a fresh disk read instead of the stale record.
+            second = harness.render(backend=backend)
+            self.assertEqual(second["counts"]["kept"], 1)
+            self.assertNotEqual(second["artifacts"][0]["rmsDbfs"], -999.999)
+            self.assertEqual(second["artifacts"][0]["sampleRate"], 22050)
 
 
 if __name__ == "__main__":

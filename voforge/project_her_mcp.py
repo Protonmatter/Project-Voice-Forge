@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import argparse
 import contextlib
+import hashlib
 import sys
 import time
 from collections import deque
@@ -57,9 +58,32 @@ class ProjectHerMcpServer:
         self.allow_render = bool(allow_render)
         self.initialized = False
         self.rate_limiter = RateLimiter()
+        # Reuse the harness (and its validation cache) while the config bytes
+        # are unchanged, and keep one constructed backend across renders so
+        # model weights load once per server lifetime, not once per call.
+        self._harness_cache: Optional[tuple] = None
+        self._backend_cache: Optional[tuple] = None
 
     def _harness(self) -> ProjectHerHarness:
-        return ProjectHerHarness.load(self.config_path)
+        try:
+            digest = hashlib.sha256(self.config_path.read_bytes()).hexdigest()
+        except OSError as exc:
+            raise ProjectHerError(f"cannot read project config: {exc}") from exc
+        if self._harness_cache is not None and self._harness_cache[0] == digest:
+            return self._harness_cache[1]
+        harness = ProjectHerHarness.load(self.config_path)
+        self._harness_cache = (digest, harness)
+        return harness
+
+    def _backend_for(self, harness: ProjectHerHarness):
+        model = harness.config.get("model", {})
+        options = model.get("options", {}) if isinstance(model, dict) else {}
+        key = (harness.backend_name, json.dumps(options, sort_keys=True, default=str))
+        if self._backend_cache is not None and self._backend_cache[0] == key:
+            return self._backend_cache[1]
+        backend = harness._make_backend()
+        self._backend_cache = (key, backend)
+        return backend
 
     def _render_enabled(self) -> bool:
         if not self.allow_render:
@@ -177,7 +201,7 @@ class ProjectHerMcpServer:
             # MCP reserves stdout exclusively for JSON-RPC, so redirect all
             # incidental model output to stderr for the duration of a render.
             with contextlib.redirect_stdout(sys.stderr):
-                rendered = harness.render(force=False)
+                rendered = harness.render(force=False, backend=self._backend_for(harness))
             return self._tool_result(rendered)
         raise ProjectHerError(f"unknown tool: {name}")
 

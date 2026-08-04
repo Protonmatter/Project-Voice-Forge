@@ -12,11 +12,13 @@ Public API:
 See README.md for the cast-sheet and lines-file formats, and runtime/ for
 drop-in pack consumers (JS, Unity, Godot).
 """
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
-from .core import (ConsentError, check_consent, clean, djb2, load_lines,
-                   out_name, plan, render, validate)
-from .backends import BACKENDS, F5Backend, KokoroBackend, make_backend
+from .core import (ConsentError, RenderCache, check_consent, clean, djb2,
+                   load_lines, out_name, plan, render, render_fingerprint,
+                   validate)
+from .backends import (BACKENDS, F5Backend, KokoroBackend, make_backend,
+                       resolve_device)
 from .audio import (MasteringSettings, artifact_record, lookahead_limit,
                     master_samples, pcm16_metrics, read_pcm16_mono,
                     resample_linear, sha256_file, write_pcm16_mono)
@@ -30,8 +32,9 @@ from .project_her import (PROJECT_HER_SCHEMA_VERSION, PROJECT_HER_VERSION,
 from .timed_text import TimedPhrase, parse_timed_speak
 
 __all__ = ["render", "plan", "validate", "load_lines", "out_name", "djb2", "clean",
+           "RenderCache", "render_fingerprint",
            "TONES", "STYLE_FALLBACK", "layer", "resolve", "voice_of",
-           "make_backend", "BACKENDS", "F5Backend", "KokoroBackend",
+           "make_backend", "BACKENDS", "F5Backend", "KokoroBackend", "resolve_device",
            "extract_ref", "record_ref",
            "MasteringSettings", "artifact_record", "lookahead_limit",
            "master_samples", "pcm16_metrics", "read_pcm16_mono",

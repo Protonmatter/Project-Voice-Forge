@@ -56,11 +56,12 @@ jobs:
       - name: Verify packaged Project-Her contracts
         if: matrix.python == '3.12'
         run: |
-          tar -tf dist/voforge-0.6.0.tar.gz | grep 'docs/PROJECT_HER.md'
-          tar -tf dist/voforge-0.6.0.tar.gz | grep 'voforge/schemas/project-her.schema.json'
-          tar -tf dist/voforge-0.6.0.tar.gz | grep 'examples/project-her/project-her.json'
-          tar -tf dist/voforge-0.6.0.tar.gz | grep 'examples/f5-project-her.json'
-          tar -tf dist/voforge-0.6.0.tar.gz | grep 'examples/voice-profiles/cybernetic-commander/project-her.json'
+          sdist=(dist/voforge-*.tar.gz)
+          tar -tf "$sdist" | grep 'docs/PROJECT_HER.md'
+          tar -tf "$sdist" | grep 'voforge/schemas/project-her.schema.json'
+          tar -tf "$sdist" | grep 'examples/project-her/project-her.json'
+          tar -tf "$sdist" | grep 'examples/f5-project-her.json'
+          tar -tf "$sdist" | grep 'examples/voice-profiles/cybernetic-commander/project-her.json'
 
       - name: Upload distributions
         if: matrix.python == '3.12'

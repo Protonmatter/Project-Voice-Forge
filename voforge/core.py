@@ -1,5 +1,5 @@
 """voforge core: line loading, validation, naming, and the render pipeline."""
-import asyncio, csv, json, pathlib, re
+import asyncio, csv, hashlib, json, os, pathlib, re
 
 from .tones import resolve, voice_of
 
@@ -101,13 +101,71 @@ def out_name(line, mode, seq):
     return djb2(line["who"] + "|" + line.get("spokenText", line["text"]))
 
 
-async def _render_one(backend, line, name, cast, out_dir, force, fmt, sem, log):
+CACHE_FILENAME = ".voforge-cache.json"
+
+
+def render_fingerprint(who, text, voice, prosody, style, degree, backend_name, fmt):
+    """Hash of everything that shapes one rendered file.
+
+    The output *filename* stays djb2(who|text) — that is the runtime lookup
+    contract shared with runtime/voforge.js, VoForge.cs, and voforge.gd. This
+    fingerprint additionally covers the resolved voice, prosody (including
+    tone deltas, cloning seeds, ref_text, and lang), style, backend, and
+    container, so edits that keep the filename still invalidate stale audio.
+    """
+    payload = {"who": who, "text": text, "voice": str(voice), "prosody": prosody,
+               "style": style, "degree": degree, "backend": backend_name, "fmt": fmt}
+    blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+class RenderCache:
+    """Sidecar mapping filename → render fingerprint inside the output dir.
+
+    A file is only "kept" when it exists AND its fingerprint matches. Files
+    with no sidecar entry (packs rendered before the sidecar existed) are kept
+    as-is so an upgrade never triggers a surprise mass re-render; --force
+    re-renders everything and refreshes every fingerprint.
+    """
+
+    def __init__(self, out_dir):
+        self.path = pathlib.Path(out_dir) / CACHE_FILENAME
+        self.entries = {}
+        self._dirty = False
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("entries"), dict):
+                self.entries = {str(k): str(v) for k, v in data["entries"].items()}
+        except (OSError, ValueError):
+            self.entries = {}
+
+    def get(self, filename):
+        return self.entries.get(filename)
+
+    def put(self, filename, fingerprint):
+        if self.entries.get(filename) != fingerprint:
+            self.entries[filename] = fingerprint
+            self._dirty = True
+
+    def save(self):
+        if not self._dirty:
+            return
+        payload = {"comment": "voforge render fingerprints — delete to treat all files as unverified",
+                   "entries": dict(sorted(self.entries.items()))}
+        temporary = self.path.parent / (self.path.name + ".tmp")
+        temporary.write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(str(temporary), str(self.path))
+        self._dirty = False
+
+
+async def _render_one(backend, line, name, cast, out_dir, force, fmt, sem, log, cache=None):
     path = out_dir / f"{name}.{fmt}"
-    if path.exists() and not force:
-        return "kept"
+    exists = path.exists()
     cloning = getattr(backend, "clones", False)
     speaker = cast.get(line["who"]) or cast.get("_default")
     if not speaker or not voice_of(speaker, cloning):
+        if exists and not force:
+            return "kept"
         log(f"  no voice for speaker '{line['who']}' and no _default — skipped")
         return "failed"
     text = clean(line.get("spokenText", line["text"]), cast.get("_subs"))
@@ -116,25 +174,43 @@ async def _render_one(backend, line, name, cast, out_dir, force, fmt, sem, log):
     try:
         voice, prosody, style, degree = resolve(line, speaker, cast, backend.styles, cloning)
     except ValueError as e:
+        if exists and not force:
+            return "kept"
         log(f"  {name}: {e}")
         return "failed"
-    async with sem:
-        for attempt in range(3):
-            try:
+    fingerprint = render_fingerprint(line["who"], text, voice, prosody, style, degree,
+                                     getattr(backend, "name", ""), fmt)
+    if exists and not force:
+        stored = cache.get(path.name) if cache is not None else None
+        if stored is None or stored == fingerprint:
+            return "kept"   # matching render, or a legacy file with no record
+    for attempt in range(3):
+        try:
+            async with sem:
                 await backend.synth(text, voice, prosody, style, degree, path)
-                return "made"
-            except Exception as e:
-                if attempt == 2:
-                    log(f"  FAILED {line['who']} {name}: {e}")
-                    return "failed"
-                await asyncio.sleep(2 * (attempt + 1))
+            if cache is not None:
+                cache.put(path.name, fingerprint)
+            return "made"
+        except Exception as e:
+            if attempt == 2:
+                log(f"  FAILED {line['who']} {name}: {e}")
+                return "failed"
+            # back off without holding a render slot
+            await asyncio.sleep(2 * (attempt + 1))
+    return "failed"
 
 
 def plan(lines, cast, out_dir, name_mode="hash", fmt="mp3", backend_styles=False,
-         cloning=False, ext=None):
+         cloning=False, ext=None, backend_name=None):
+    """Dry-run: what would render, what exists, how each line resolves.
+
+    With ``backend_name`` the rows also carry staleness: ``"stale": True``
+    when the file exists but was rendered from different inputs, and
+    ``"stale": "unknown"`` for files that predate the render cache.
+    """
     fmt = ext or fmt
-    """Dry-run: what would render, what exists, how each line resolves."""
     out_dir = pathlib.Path(out_dir)
+    cache = RenderCache(out_dir) if backend_name is not None else None
     rows, seen = [], set()
     for i, line in enumerate(lines):
         name = out_name(line, name_mode, i + 1)
@@ -150,6 +226,14 @@ def plan(lines, cast, out_dir, name_mode="hash", fmt="mp3", backend_styles=False
             try:
                 v, p, s, d = resolve(line, speaker, cast, backend_styles, cloning)
                 entry.update(voice=v, prosody=p, style=s)
+                if entry["exists"] and cache is not None:
+                    text = clean(line.get("spokenText", line["text"]), cast.get("_subs"))
+                    stored = cache.get(f"{name}.{fmt}")
+                    if stored is None:
+                        entry["stale"] = "unknown"
+                    elif stored != render_fingerprint(line["who"], text, v, p, s, d,
+                                                      backend_name, fmt):
+                        entry["stale"] = True
             except ValueError as e:
                 entry["error"] = str(e)
         else:
@@ -172,6 +256,7 @@ async def render(lines, cast, out_dir, name_mode="hash", jobs=4, force=False,
             f"these cast entries once you have the right to use them: {', '.join(missing)}")
     out_dir = pathlib.Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    cache = RenderCache(out_dir)
     unique, seen = [], set()
     for i, line in enumerate(lines):
         name = out_name(line, name_mode, i + 1)
@@ -181,8 +266,9 @@ async def render(lines, cast, out_dir, name_mode="hash", jobs=4, force=False,
         unique.append((line, name))
     sem = asyncio.Semaphore(jobs)
     results = await asyncio.gather(
-        *(_render_one(backend, l, n, cast, out_dir, force, fmt, sem, log)
+        *(_render_one(backend, l, n, cast, out_dir, force, fmt, sem, log, cache)
           for l, n in unique))
+    cache.save()
     counts = {r: results.count(r) for r in ("made", "kept", "failed")}
     size = sum(f.stat().st_size for f in out_dir.glob(f"*.{fmt}"))
     log(f"{len(unique)} unique lines — made {counts['made']}, kept {counts['kept']}, "

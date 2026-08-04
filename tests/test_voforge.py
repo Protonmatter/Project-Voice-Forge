@@ -2,7 +2,7 @@
 
     python -m unittest discover -s tests   (from tools/voforge/)
 """
-import asyncio, contextlib, io, json, math, pathlib, sys, tempfile, unittest
+import asyncio, contextlib, io, json, math, os, pathlib, sys, tempfile, unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -242,7 +242,8 @@ class TestCloning(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             run(voforge.render([{"who": "mara", "text": "hi"}], cast, td,
                                backend=fake, log=lambda *a: None))
-            files = [p.name for p in pathlib.Path(td).iterdir()]
+            files = [p.name for p in pathlib.Path(td).iterdir()
+                     if not p.name.startswith(".")]
             self.assertTrue(files[0].endswith(".wav"))
 
     def test_f5_hints_resolve_without_leaking_into_stock_prosody(self):
@@ -533,6 +534,266 @@ class TestPlan(unittest.TestCase):
             self.assertIsNone(rows[0]["style"])           # edge: degraded to tone
             self.assertEqual(rows[0]["prosody"]["rate"], "-12%")  # grim
             self.assertEqual(list(pathlib.Path(td).iterdir()), [])
+
+
+class TestRenderCache(unittest.TestCase):
+    LOG = staticmethod(lambda *a: None)
+
+    def test_prosody_change_re_renders_under_the_same_filename(self):
+        with tempfile.TemporaryDirectory() as td:
+            line = {"who": "hero", "text": "one", "tone": "grim"}
+            run(voforge.render([line], CAST, td, backend=FakeBackend(), log=self.LOG))
+            before = {p.name for p in pathlib.Path(td).iterdir() if not p.name.startswith(".")}
+            fake = FakeBackend()
+            counts = run(voforge.render([{**line, "tone": "urgent"}], CAST, td,
+                                        backend=fake, log=self.LOG))
+            self.assertEqual(counts["made"], 1)           # stale audio replaced
+            self.assertEqual(fake.calls[0]["prosody"]["rate"], "+16%")
+            after = {p.name for p in pathlib.Path(td).iterdir() if not p.name.startswith(".")}
+            self.assertEqual(before, after)               # filename contract unchanged
+
+    def test_seed_change_re_renders_cloned_line(self):
+        cast = {"mara": {"ref": "mara.wav", "ref_text": "Exact.", "consent": True}}
+        with tempfile.TemporaryDirectory() as td:
+            fake = FakeBackend(); fake.clones = True
+            line = {"who": "mara", "text": "hi", "seed": 1}
+            run(voforge.render([line], cast, td, backend=fake, log=self.LOG))
+            fake2 = FakeBackend(); fake2.clones = True
+            counts = run(voforge.render([{**line, "seed": 2}], cast, td,
+                                        backend=fake2, log=self.LOG))
+            self.assertEqual(counts["made"], 1)
+            self.assertEqual(fake2.calls[0]["prosody"]["seed"], 2)
+
+    def test_unchanged_lines_are_kept(self):
+        with tempfile.TemporaryDirectory() as td:
+            line = {"who": "hero", "text": "one", "tone": "grim"}
+            run(voforge.render([line], CAST, td, backend=FakeBackend(), log=self.LOG))
+            counts = run(voforge.render([line], CAST, td, backend=FakeBackend(), log=self.LOG))
+            self.assertEqual((counts["made"], counts["kept"]), (0, 1))
+
+    def test_legacy_files_without_sidecar_entries_are_kept(self):
+        with tempfile.TemporaryDirectory() as td:
+            line = {"who": "hero", "text": "one"}
+            name = voforge.out_name(line, "hash", 1)
+            pathlib.Path(td, f"{name}.mp3").write_bytes(b"legacy")
+            counts = run(voforge.render([line], CAST, td, backend=FakeBackend(), log=self.LOG))
+            self.assertEqual((counts["made"], counts["kept"]), (0, 1))
+            self.assertEqual(pathlib.Path(td, f"{name}.mp3").read_bytes(), b"legacy")
+
+    def test_corrupt_sidecar_is_tolerated(self):
+        with tempfile.TemporaryDirectory() as td:
+            pathlib.Path(td, ".voforge-cache.json").write_text("not json{", encoding="utf-8")
+            counts = run(voforge.render([{"who": "hero", "text": "one"}], CAST, td,
+                                        backend=FakeBackend(), log=self.LOG))
+            self.assertEqual(counts["made"], 1)
+            data = json.loads(pathlib.Path(td, ".voforge-cache.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(data["entries"]), 1)
+
+    def test_plan_marks_stale_and_unknown_rows(self):
+        with tempfile.TemporaryDirectory() as td:
+            line = {"who": "hero", "text": "one", "tone": "grim"}
+            legacy = {"who": "hero", "text": "legacy"}
+            legacy_name = voforge.out_name(legacy, "hash", 1)
+            pathlib.Path(td, f"{legacy_name}.mp3").write_bytes(b"legacy")
+            run(voforge.render([line], CAST, td, backend=FakeBackend(), log=self.LOG))
+            rows = voforge.plan([{**line, "tone": "urgent"}, legacy], CAST, td,
+                                backend_name="fake")
+            by_name = {row["name"]: row for row in rows}
+            self.assertIs(by_name[voforge.out_name(line, "hash", 1)]["stale"], True)
+            self.assertEqual(by_name[legacy_name]["stale"], "unknown")
+            fresh = voforge.plan([line], CAST, td, backend_name="fake")
+            self.assertNotIn("stale", fresh[0])
+
+    def test_cli_dry_run_reports_stale_lines(self):
+        from voforge.cli import main
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            lines = root / "lines.json"
+            cast = root / "cast.json"
+            cast.write_text(json.dumps({"hero": {"voice": "en-US-AriaNeural"}}),
+                            encoding="utf-8")
+            lines.write_text(json.dumps([{"who": "hero", "text": "one", "tone": "grim"}]),
+                             encoding="utf-8")
+            fake = FakeBackend()
+            with mock.patch("voforge.cli.make_backend", return_value=fake), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                main(["--lines", str(lines), "--cast", str(cast),
+                      "--backend", "edge", "--out", str(root / "out")])
+            lines.write_text(json.dumps([{"who": "hero", "text": "one", "tone": "urgent"}]),
+                             encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                result = main(["--lines", str(lines), "--cast", str(cast),
+                               "--backend", "edge", "--out", str(root / "out"),
+                               "--dry-run"])
+            self.assertEqual(result, 0)
+            self.assertIn("STALE", output.getvalue())
+            self.assertIn("1 to render", output.getvalue())
+
+
+class FlakyBackend(FakeBackend):
+    """Fails the first synth of the line whose text is 'alpha'."""
+
+    def __init__(self):
+        super().__init__()
+        self.alpha_failed = False
+        self.order = []
+
+    async def synth(self, text, voice, prosody, style, degree, out_path):
+        if text == "alpha" and not self.alpha_failed:
+            self.alpha_failed = True
+            self.order.append("alpha-fail")
+            raise RuntimeError("transient")
+        self.order.append(text)
+        await super().synth(text, voice, prosody, style, degree, out_path)
+
+
+class TestRetryBackoff(unittest.TestCase):
+    def test_backoff_releases_the_render_slot(self):
+        real_sleep = asyncio.sleep
+
+        async def instant(_delay):
+            await real_sleep(0)
+
+        flaky = FlakyBackend()
+        lines = [{"who": "hero", "text": "alpha"}, {"who": "hero", "text": "beta"}]
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch("asyncio.sleep", new=instant):
+                counts = run(voforge.render(lines, CAST, td, jobs=1,
+                                            backend=flaky, log=lambda *a: None))
+        self.assertEqual(counts, {"made": 2, "kept": 0, "failed": 0})
+        # beta renders while alpha waits out its backoff — with the old
+        # hold-the-semaphore retry loop this order was alpha-fail, alpha, beta
+        self.assertEqual(flaky.order, ["alpha-fail", "beta", "alpha"])
+
+    def test_permanent_failure_counts_after_three_attempts(self):
+        class AlwaysFails(FakeBackend):
+            def __init__(self):
+                super().__init__()
+                self.attempts = 0
+
+            async def synth(self, *args):
+                self.attempts += 1
+                raise RuntimeError("down")
+
+        backend = AlwaysFails()
+        real_sleep = asyncio.sleep
+
+        async def instant(_delay):
+            await real_sleep(0)
+
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch("asyncio.sleep", new=instant):
+                counts = run(voforge.render([{"who": "hero", "text": "x"}], CAST, td,
+                                            backend=backend, log=lambda *a: None))
+        self.assertEqual(counts["failed"], 1)
+        self.assertEqual(backend.attempts, 3)
+
+
+class TestBackendHelpers(unittest.TestCase):
+    def test_resolve_device_passthrough_and_auto(self):
+        from voforge.backends import resolve_device
+        self.assertEqual(resolve_device("cuda"), "cuda")
+        self.assertEqual(resolve_device("cpu"), "cpu")
+        self.assertIn(resolve_device("auto"), ("cpu", "cuda", "mps"))
+        self.assertIn(resolve_device(None), ("cpu", "cuda", "mps"))
+
+    def test_make_backend_rejects_unknown_options(self):
+        with self.assertRaises(SystemExit):
+            voforge.make_backend("fake", bogus=True)
+
+    def test_cli_rejects_malformed_backend_options(self):
+        from voforge.cli import main
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            self.assertEqual(main(["--backend-options", "{not json"]), 2)
+        with contextlib.redirect_stderr(errors):
+            self.assertEqual(main(["--backend-options", "[1]"]), 2)
+
+
+def _has_numpy():
+    try:
+        import numpy  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+@unittest.skipUnless(_has_numpy(), "parity test needs numpy installed")
+class TestAudioParity(unittest.TestCase):
+    """The numpy fast path must be bit-exact with the pure-Python reference."""
+
+    def signals(self):
+        import random
+        rng = random.Random(0xF0)
+        yield "random", [rng.uniform(-1.2, 1.2) for _ in range(4096)]
+        yield "quantization-boundaries", [(k + 0.5) / 32768 for k in range(-64, 64)]
+        yield "clipping", [3.0, -3.0, 1.0, -1.0, 0.999, -0.999] * 200
+        yield "dc", [0.25] * 1000
+        yield "single", [0.7]
+        yield "spike-in-silence", [0.0] * 500 + [1.5] + [0.0] * 500
+
+    @staticmethod
+    @contextlib.contextmanager
+    def pure_env():
+        with mock.patch.dict("os.environ", {"VOFORGE_PURE_PYTHON": "1"}):
+            yield
+
+    @staticmethod
+    @contextlib.contextmanager
+    def fast_env():
+        with mock.patch.dict("os.environ"):   # snapshot, restored on exit
+            os.environ.pop("VOFORGE_PURE_PYTHON", None)
+            yield
+
+    def both(self, fn, *args, **kwargs):
+        with self.pure_env():
+            pure = fn(*args, **kwargs)
+        with self.fast_env():
+            fast = fn(*args, **kwargs)
+        return pure, fast
+
+    def test_limiter_resampler_and_mastering_parity(self):
+        settings = voforge.MasteringSettings(input_gain_db=3.5, sample_rate=22050)
+        for label, signal in self.signals():
+            with self.subTest(label=label):
+                pure, fast = self.both(
+                    voforge.lookahead_limit, signal, 24000,
+                    input_gain_db=3.5, peak_limit_dbfs=-1.0,
+                    lookahead_ms=5.0, release_ms=80.0)
+                self.assertEqual(pure[0], fast[0])
+                self.assertEqual(pure[1], fast[1])
+                pure, fast = self.both(voforge.resample_linear, signal, 24000, 22050)
+                self.assertEqual(pure, fast)
+                pure, fast = self.both(voforge.resample_linear, signal, 22050, 24000)
+                self.assertEqual(pure, fast)
+                pure, fast = self.both(voforge.master_samples, signal, 24000, settings)
+                self.assertEqual(pure[0], fast[0])
+                self.assertEqual(pure[1], fast[1])
+
+    def test_empty_input_parity(self):
+        pure, fast = self.both(
+            voforge.lookahead_limit, [], 24000, input_gain_db=0.0,
+            peak_limit_dbfs=-1.0, lookahead_ms=5.0, release_ms=80.0)
+        self.assertEqual(pure, fast)
+        pure, fast = self.both(voforge.resample_linear, [], 24000, 22050)
+        self.assertEqual(pure, fast)
+
+    def test_pcm_write_read_metrics_parity(self):
+        for label, signal in self.signals():
+            with self.subTest(label=label):
+                with tempfile.TemporaryDirectory() as td:
+                    pure_path = pathlib.Path(td) / "pure.wav"
+                    fast_path = pathlib.Path(td) / "fast.wav"
+                    with self.pure_env():
+                        voforge.write_pcm16_mono(pure_path, signal, 24000)
+                        pure_metrics = voforge.pcm16_metrics(pure_path)
+                        pure_read = voforge.read_pcm16_mono(pure_path)
+                    with self.fast_env():
+                        voforge.write_pcm16_mono(fast_path, signal, 24000)
+                        self.assertEqual(pure_path.read_bytes(), fast_path.read_bytes())
+                        self.assertEqual(pure_metrics, voforge.pcm16_metrics(fast_path))
+                        self.assertEqual(pure_read, voforge.read_pcm16_mono(fast_path))
 
 
 if __name__ == "__main__":

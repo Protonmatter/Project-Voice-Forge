@@ -122,6 +122,8 @@ class ProjectHerHarness:
         self.config_path = Path(config_path).resolve()
         self.root = self.config_path.parent
         self.config: Dict[str, Any] = dict(config)
+        # validate() hashes every cloned reference; cache per input fingerprint
+        self._validation_cache: Optional[tuple] = None
 
     @classmethod
     def load(cls, config_path: os.PathLike) -> "ProjectHerHarness":
@@ -215,7 +217,38 @@ class ProjectHerHarness:
             cast[str(voice_id)] = spec
         return cast
 
+    def _validation_fingerprint(self) -> str:
+        """Cheap digest of everything validate() reads: the in-memory config
+        plus the size/mtime of the lines file and every reference file."""
+        parts = [_json_hash(self.config)]
+        try:
+            stat = self.lines_path.stat()
+            parts.append(f"lines:{stat.st_mtime_ns}:{stat.st_size}")
+        except (ProjectHerError, OSError):
+            parts.append("lines:unreadable")
+        voices = self.config.get("voices")
+        if isinstance(voices, dict):
+            for voice_id, profile in sorted(voices.items()):
+                selector = profile.get("selector") if isinstance(profile, dict) else None
+                ref = selector.get("ref") if isinstance(selector, dict) else None
+                if not ref:
+                    continue
+                try:
+                    stat = self._resolve(ref, "ref", must_exist=True).stat()
+                    parts.append(f"ref:{voice_id}:{stat.st_mtime_ns}:{stat.st_size}")
+                except (ProjectHerError, OSError):
+                    parts.append(f"ref:{voice_id}:unreadable")
+        return "|".join(parts)
+
     def validate(self) -> List[str]:
+        fingerprint = self._validation_fingerprint()
+        if self._validation_cache is not None and self._validation_cache[0] == fingerprint:
+            return list(self._validation_cache[1])
+        problems = self._validate_uncached()
+        self._validation_cache = (fingerprint, list(problems))
+        return problems
+
+    def _validate_uncached(self) -> List[str]:
         problems: List[str] = []
         if self.config.get("schemaVersion") != PROJECT_HER_SCHEMA_VERSION:
             problems.append(f"schemaVersion must be {PROJECT_HER_SCHEMA_VERSION}")
@@ -454,6 +487,7 @@ class ProjectHerHarness:
             backend_styles=bool(capability["styles"]),
             cloning=bool(capability["clones"]),
             ext=str(capability["ext"]),
+            backend_name=self.backend_name,
         )
         for row in rows:
             if "voice" in row:
@@ -470,13 +504,21 @@ class ProjectHerHarness:
         except SystemExit as exc:
             raise ProjectHerError(str(exc)) from exc
 
-    async def render_async(self, *, force: Optional[bool] = None) -> Dict[str, Any]:
+    async def render_async(self, *, force: Optional[bool] = None,
+                           backend=None) -> Dict[str, Any]:
         self.ensure_valid()
         started = _utc_now()
         lines = load_lines(self.lines_path)
         cast = self._voice_cast()
         output = self.config["output"]
-        backend = self._make_backend()
+        if backend is None:
+            backend = self._make_backend()
+        synth_records = getattr(backend, "records", None)
+        if not isinstance(synth_records, dict):
+            synth_records = {}
+        # A cached backend keeps records from earlier renders; only records
+        # written during THIS render are trusted over a fresh disk read.
+        prior_records = {key: id(value) for key, value in synth_records.items()}
         logs: List[str] = []
         counts = await render(
             lines,
@@ -488,15 +530,29 @@ class ProjectHerHarness:
             backend=backend,
             log=logs.append,
         )
-        ext = getattr(backend, "ext", BACKEND_CAPABILITIES[self.backend_name]["ext"])
-        rows = plan(lines, cast, self.output_dir, output.get("name", "id"), ext=ext)
+        capability = BACKEND_CAPABILITIES[self.backend_name]
+        ext = getattr(backend, "ext", capability["ext"])
+        rows = plan(lines, cast, self.output_dir, output.get("name", "id"),
+                    backend_styles=bool(capability["styles"]),
+                    cloning=bool(capability["clones"]), ext=ext,
+                    backend_name=self.backend_name)
         artifacts: List[Dict[str, Any]] = []
         for row in sorted(rows, key=lambda value: value["name"]):
             path = self.output_dir / f"{row['name']}.{ext}"
             if not path.is_file():
                 continue
             if path.suffix.lower() == ".wav":
-                record = artifact_record(path, self.root)
+                stored = synth_records.get(str(path))
+                fresh = isinstance(stored, dict) and id(stored) != prior_records.get(str(path))
+                if fresh and "output" in stored and "sha256" in stored:
+                    # the backend mastered this file in-process; skip re-decoding
+                    record = artifact_record(
+                        path, self.root,
+                        precomputed_metrics=stored["output"],
+                        precomputed_sha256=stored["sha256"],
+                    )
+                else:
+                    record = artifact_record(path, self.root)
             else:
                 record = {
                     "path": path.relative_to(self.root).as_posix(),
@@ -541,8 +597,8 @@ class ProjectHerHarness:
             "artifacts": artifacts,
         }
 
-    def render(self, *, force: Optional[bool] = None) -> Dict[str, Any]:
-        return asyncio.run(self.render_async(force=force))
+    def render(self, *, force: Optional[bool] = None, backend=None) -> Dict[str, Any]:
+        return asyncio.run(self.render_async(force=force, backend=backend))
 
 
 def scaffold_project(directory: os.PathLike) -> List[Path]:

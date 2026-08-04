@@ -108,6 +108,16 @@ For F5, pin the checkpoint/revision and keep a fixed seed on every line. The
 official F5 checkpoint currently used by the examples is CC-BY-NC-4.0, so it
 cannot satisfy a Project-Her project declaring `intendedUse: "commercial"`.
 
+`model.options` passes constructor options straight to the backend, and is
+where the performance knobs live: `{"device": "auto"}` lets Kokoro/XTTS (and,
+opt-in, F5) pick cuda/mps when available — F5 defaults to cpu because CUDA
+kernels are not bit-reproducible and would weaken its seeded-evidence claim —
+and `{"infer_settings": {"nfe_step": 16}}` halves F5's diffusion steps for
+roughly 2x faster synthesis at some quality cost. A fine-tuned F5 checkpoint
+slots in via `{"ckpt_file": "..."}` pinned with `model.sha256`. See
+[MODEL_EVALUATION.md](MODEL_EVALUATION.md) for the model landscape and
+upgrade recommendations.
+
 ## Local MCP server
 
 Project-Her implements the MCP `2025-06-18` lifecycle and newline-delimited

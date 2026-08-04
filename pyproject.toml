@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "voforge"
-version = "0.6.0"
+version = "0.7.0"
 description = "Project-Her and VOForge: licensed, evidence-producing neural voice orchestration"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -17,6 +17,7 @@ clone = ["coqui-tts>=0.27"]      # local XTTS voice cloning
 f5 = ["f5-tts==1.1.22"]         # F5 code is MIT; official pretrained weights are CC-BY-NC
 kokoro = ["kokoro==0.9.4; python_version >= '3.10' and python_version < '3.13'"]
 media = ["imageio-ffmpeg>=0.4"]  # bundled ffmpeg for --extract-ref/--record-ref
+perf = ["numpy>=1.22"]           # vectorized (bit-exact) mastering fast path
 
 [project.scripts]
 voforge = "voforge.cli:main"

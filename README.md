@@ -245,6 +245,19 @@ the fallback signal (e.g. to live `speechSynthesis`). `--name id` and
 Hash: djb2, `h = (h*33 XOR byte) mod 2^32`, seed 5381, over UTF-8 of
 `"who|text"`, hex-encoded to 8 chars.
 
+### Staleness tracking (`.voforge-cache.json`)
+
+The filename only encodes `who|text`, so editing a line's tone, rate, pitch,
+seed, or language keeps the same filename. Render now writes a sidecar,
+`<out>/.voforge-cache.json`, mapping each filename to a fingerprint of the
+fully resolved render inputs (voice, prosody, style, seed, backend,
+container). A file is only kept when it exists **and** its fingerprint
+matches; otherwise it re-renders under the same name — the runtime players
+and the naming contract above are unaffected. Files with no sidecar entry
+(packs rendered by older voforge) are kept as-is and reported as
+`stale: "unknown"` in `--dry-run`; use `--force` once to re-render and
+fingerprint everything.
+
 ## Runtime players (`runtime/`)
 
 Matching consumers so projects don't reimplement the hash:
@@ -259,6 +272,7 @@ Matching consumers so projects don't reimplement the hash:
 ```
 voforge --lines FILE --cast FILE [--out DIR] [--name hash|id|seq]
         [--backend edge|azure|xtts|f5|kokoro|elevenlabs] [--jobs N] [--force] [--dry-run]
+        [--backend-options JSON]
 voforge --list-voices [FILTER]
 voforge --list-tones
 voforge --audition VOICE "TEXT" [--tone TONE] [--out DIR]
@@ -269,7 +283,26 @@ voforge --extract-ref MEDIA OUT.wav [--start S] [--duration S]
 Build-ready behavior: inputs are validated up front with every problem
 listed; exit code `0` on success, `1` if any line failed to render, `2` on
 bad input — safe to gate CI on. Rendering is incremental (existing files are
-kept; `--force` re-renders).
+kept while their render fingerprints match; `--force` re-renders).
+
+`--backend-options` passes constructor options straight to the backend, e.g.
+`'{"device": "auto"}'` to let F5/Kokoro/XTTS pick cuda/mps when available
+(F5 defaults to cpu for seed reproducibility — CUDA kernels are not
+bit-reproducible), or `'{"infer_settings": {"nfe_step": 16}}'` to halve F5's
+diffusion steps for roughly 2x faster synthesis at some quality cost. The same
+options live in `model.options` in a Project-Her config.
+
+### Performance
+
+The mastering/metrics path (limiter, resampler, PCM quantization, evidence
+metrics) runs vectorized when numpy is importable — it already is wherever
+the f5/kokoro extras are installed, or use `pip install 'voforge[perf]'`.
+The numpy path is bit-exact with the pure-Python fallback (identical
+elementwise IEEE-754 operations, exact int64 RMS sums, same half-to-even
+rounding), so rendered bytes and evidence metrics do not depend on which path
+ran; `VOFORGE_PURE_PYTHON=1` forces the fallback, and `benchmarks/` measures
+both. See [docs/MODEL_EVALUATION.md](docs/MODEL_EVALUATION.md) for the
+backend/model landscape and upgrade recommendations.
 
 ## Library
 

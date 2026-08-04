@@ -21,11 +21,42 @@ elevenlabs — API voice cloning/synthesis (ELEVENLABS_API_KEY env var). The
 fake   — writes tiny placeholder files; used by the test suite and --dry-run
          style verification without touching the network.
 """
-import asyncio, json, math, os, re, urllib.request
+import asyncio, contextlib, json, math, os, re, urllib.request
 from dataclasses import replace
 from xml.sax.saxutils import escape
 
-from .audio import MasteringSettings, master_samples, pcm16_metrics, write_pcm16_mono
+from .audio import (MasteringSettings, float_samples, master_samples,
+                    pcm16_metrics, peak_magnitude, sha256_file, write_pcm16_mono)
+
+
+def resolve_device(requested="auto"):
+    """Resolve a device request to a concrete torch device string.
+
+    "auto" prefers cuda, then mps, then cpu; explicit values pass through
+    unchanged. Without torch installed everything resolves to "cpu".
+    """
+    requested = str(requested or "auto")
+    if requested != "auto":
+        return requested
+    try:
+        import torch
+    except ImportError:
+        return "cpu"
+    if torch.cuda.is_available():
+        return "cuda"
+    mps = getattr(getattr(torch, "backends", None), "mps", None)
+    if mps is not None and mps.is_available():
+        return "mps"
+    return "cpu"
+
+
+def _inference_ctx():
+    """torch.inference_mode() when torch is present — no autograd bookkeeping."""
+    try:
+        import torch
+    except ImportError:
+        return contextlib.nullcontext()
+    return torch.inference_mode()
 
 
 class EdgeBackend:
@@ -103,7 +134,7 @@ class XttsBackend:
     styles = False
     clones = True
 
-    def __init__(self):
+    def __init__(self, *, device=None):
         try:
             from TTS.api import TTS
         except ImportError:
@@ -111,13 +142,26 @@ class XttsBackend:
                              "(a torch-compatible Python is required)")
         os.environ.setdefault("COQUI_TOS_AGREED", "1")
         self._tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2")
+        self.device = "cpu"
+        if device is not None:
+            # coqui-tts is unpinned; treat device placement as best-effort
+            resolved = resolve_device(device)
+            try:
+                self._tts.to(resolved)
+                self.device = resolved
+            except Exception:
+                pass
 
     async def synth(self, text, voice, prosody, style, degree, out_path):
         # `voice` is the reference wav path; language from prosody slot "lang"
         lang = prosody.get("lang", "en") if isinstance(prosody, dict) else "en"
-        await asyncio.to_thread(
-            self._tts.tts_to_file, text=text, speaker_wav=str(voice),
-            language=lang, file_path=str(out_path))
+
+        def infer():
+            with _inference_ctx():
+                self._tts.tts_to_file(text=text, speaker_wav=str(voice),
+                                      language=lang, file_path=str(out_path))
+
+        await asyncio.to_thread(infer)
 
 
 class F5Backend:
@@ -143,13 +187,18 @@ class F5Backend:
     def __init__(self, *, model_instance=None, model="F5TTS_v1_Base",
                  ckpt_file=None, device="cpu", infer_settings=None,
                  mastering=None):
+        # The default stays "cpu": CUDA kernels are not bit-reproducible, so a
+        # silent GPU pick would undermine F5's seeded-evidence story. Opt in
+        # with device="auto" (or an explicit "cuda"/"mps") when speed matters
+        # more than cross-machine reproducibility.
+        self.device = resolve_device(device)
         if model_instance is None:
             try:
                 from f5_tts.api import F5TTS
             except ImportError:
                 raise SystemExit("the f5 backend needs: pip install 'voforge[f5]' "
                                  "(a torch-compatible Python is required)")
-            kwargs = {"model": model, "device": device}
+            kwargs = {"model": model, "device": self.device}
             if ckpt_file is not None:
                 kwargs["ckpt_file"] = str(ckpt_file)
             model_instance = F5TTS(**kwargs)
@@ -173,28 +222,31 @@ class F5Backend:
             raise ValueError("F5 cloning requires an integer seed on every line")
 
         def infer():
-            return self._model.infer(
-                ref_file=str(voice),
-                ref_text=ref_text,
-                gen_text=text,
-                show_info=lambda _message: None,
-                seed=seed,
-                **self.infer_settings,
-            )
+            with _inference_ctx():
+                return self._model.infer(
+                    ref_file=str(voice),
+                    ref_text=ref_text,
+                    gen_text=text,
+                    show_info=lambda _message: None,
+                    seed=seed,
+                    **self.infer_settings,
+                )
 
         if self._lock is None:
             self._lock = asyncio.Lock()
         async with self._lock:
             waveform, source_rate, _ = await asyncio.to_thread(infer)
-        raw = [float(sample) for sample in waveform]
+        raw = float_samples(waveform)
         delivery, mastering = master_samples(raw, int(source_rate), self.mastering)
         write_pcm16_mono(out_path, delivery, self.mastering.sample_rate)
         self.records[str(out_path)] = {
             "seed": seed,
-            "rawFloatPeak": round(max(map(abs, raw), default=0), 9),
+            "device": self.device,
+            "rawFloatPeak": round(peak_magnitude(raw), 9),
             "sourceSampleRate": int(source_rate),
             "mastering": mastering,
             "output": pcm16_metrics(out_path),
+            "sha256": sha256_file(out_path),
         }
 
 
@@ -215,8 +267,11 @@ class KokoroBackend:
     _PERCENT = re.compile(r"^([+-]?\d+(?:\.\d+)?)%$")
 
     def __init__(self, *, pipeline_instance=None, lang_code="a",
-                 repo_id="hexgrad/Kokoro-82M", device="cpu", speed=1.0,
+                 repo_id="hexgrad/Kokoro-82M", device="auto", speed=1.0,
                  mastering=None):
+        # Kokoro makes no cross-device determinism claim, so it may pick the
+        # fastest available device by default.
+        device = resolve_device(device)
         if pipeline_instance is None:
             try:
                 from kokoro import KPipeline
@@ -287,11 +342,12 @@ class KokoroBackend:
 
         def infer():
             chunks = []
-            for result in self._pipeline(text, voice=voice, speed=speed):
-                audio = getattr(result, "audio", None)
-                if audio is None:
-                    raise ValueError("Kokoro returned a result without audio")
-                chunks.extend(self._samples(audio))
+            with _inference_ctx():
+                for result in self._pipeline(text, voice=voice, speed=speed):
+                    audio = getattr(result, "audio", None)
+                    if audio is None:
+                        raise ValueError("Kokoro returned a result without audio")
+                    chunks.extend(self._samples(audio))
             return chunks
 
         if self._lock is None:
@@ -306,11 +362,13 @@ class KokoroBackend:
         self.records[str(out_path)] = {
             "voice": str(voice),
             "speed": round(speed, 6),
-            "rawFloatPeak": round(max(map(abs, raw), default=0), 9),
+            "device": self.device,
+            "rawFloatPeak": round(peak_magnitude(raw), 9),
             "sourceSampleRate": self.source_sample_rate,
             "ignoredProsody": ignored,
             "mastering": mastering,
             "output": pcm16_metrics(out_path),
+            "sha256": sha256_file(out_path),
         }
 
 
@@ -366,7 +424,10 @@ BACKENDS = {"edge": EdgeBackend, "azure": AzureBackend, "xtts": XttsBackend,
             "fake": FakeBackend}
 
 
-def make_backend(name):
+def make_backend(name, **options):
     if name not in BACKENDS:
         raise SystemExit(f"unknown backend {name!r} (have: {', '.join(BACKENDS)})")
-    return BACKENDS[name]()
+    try:
+        return BACKENDS[name](**options)
+    except TypeError as exc:
+        raise SystemExit(f"invalid options for backend {name!r}: {exc}")

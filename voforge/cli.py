@@ -30,6 +30,9 @@ def main(argv=None):
                     help="--extract-ref / --record-ref length in seconds (default 20)")
     ap.add_argument("--device", help="--record-ref input device name")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--backend-options", metavar="JSON",
+                    help="backend constructor options as a JSON object, e.g. "
+                         '\'{"device": "auto", "infer_settings": {"nfe_step": 16}}\'')
     ap.add_argument("--force", action="store_true", help="re-render existing files")
     ap.add_argument("--dry-run", action="store_true",
                     help="show what would render (voice/tone/style per line), touch nothing")
@@ -40,6 +43,17 @@ def main(argv=None):
                     help="render one sample to <out>/audition.<backend extension> (honors --tone)")
     ap.add_argument("--tone", help="tone preset for --audition")
     a = ap.parse_args(argv)
+
+    backend_options = {}
+    if a.backend_options:
+        try:
+            backend_options = json.loads(a.backend_options)
+        except json.JSONDecodeError as e:
+            print(f"voforge: --backend-options is not valid JSON: {e}", file=sys.stderr)
+            return 2
+        if not isinstance(backend_options, dict):
+            print("voforge: --backend-options must be a JSON object", file=sys.stderr)
+            return 2
 
     if a.extract_ref:
         from .refs import extract_ref
@@ -74,7 +88,7 @@ def main(argv=None):
                   file=sys.stderr)
             return 2
         voice, text = a.audition
-        backend = make_backend(a.backend)
+        backend = make_backend(a.backend, **backend_options)
         line = {"who": "_audition", "text": text}
         if a.tone:
             line["tone"] = a.tone
@@ -129,11 +143,19 @@ def main(argv=None):
         return 2
     if a.dry_run:
         rows = plan(lines, cast, a.out, a.name,
-                    backend_styles=(a.backend == "azure"), cloning=cloning, ext=ext)
+                    backend_styles=(a.backend == "azure"), cloning=cloning, ext=ext,
+                    backend_name=a.backend)
         todo = 0
         for r in rows:
-            state = "error " if r.get("error") else ("exists" if r["exists"] else "RENDER")
-            if state == "RENDER":
+            if r.get("error"):
+                state = "error "
+            elif not r["exists"]:
+                state = "RENDER"
+            elif r.get("stale") is True:
+                state = "STALE "   # exists, but rendered from different inputs
+            else:
+                state = "exists"
+            if state in ("RENDER", "STALE "):
                 todo += 1
             extra = r.get("error") or f'{r.get("voice","")}' \
                 + (f' style={r["style"]}' if r.get("style") else "") \
@@ -143,7 +165,7 @@ def main(argv=None):
               f"{sum(1 for r in rows if r.get('error'))} errors")
         return 0
 
-    backend = make_backend(a.backend)
+    backend = make_backend(a.backend, **backend_options)
     try:
         counts = asyncio.run(render(lines, cast, a.out, a.name, a.jobs, a.force,
                                     backend=backend))
