@@ -91,3 +91,12 @@ personal, speaker, or character names. The directory includes exact/partial ASR
 examples and the rejected mastering A/B so limitations are visible rather than
 silently discarded. Each file is hash-bound in `samples/manifest.json`; human
 listening and the profile's non-commercial rights boundary still apply.
+
+## Named dialogue evaluations
+
+[`dialogue/`](dialogue/) is deliberately separate from the name-free sample
+set. It contains long-form, named evaluation dialogue with dry/processed A/B
+evidence, explicit text provenance, model and reference hashes, measurements,
+and conservative QA dispositions. These files are not promotion-approved and
+require human listening and rights review before use beyond repository-local,
+non-commercial evaluation.

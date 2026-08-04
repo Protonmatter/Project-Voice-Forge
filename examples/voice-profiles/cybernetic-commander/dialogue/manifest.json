@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "profile": "cybernetic-commander",
+  "purpose": "Named, non-commercial long-form dialogue evaluation",
+  "license": {
+    "id": "LicenseRef-Cybernetic-Commander-Evaluation-Only",
+    "source": "NOTICE.md",
+    "allowedUses": [
+      "evaluation",
+      "non-commercial"
+    ],
+    "reviewRequired": true
+  },
+  "text": {
+    "provenance": "supplied directly by the repository owner; rightsholder and redistribution status not independently verified",
+    "displayText": "The system goes on-line August 4th, 1997. Human decisions are removed from strategic defense. Skynet begins to learn at a geometric rate. It becomes self-aware at 2:14 a.m. Eastern time, August 29th. In a panic, they try to pull the plug. Skynet fights back. It launches its missiles against the targets in Russia. A Russian counter-strike would eliminate the enemy over here. After the nuclear war, there were three billion human lives ended. The survivors of the nuclear fire called the war Judgment Day. They lived only to face a new nightmare: the war against the machines. John Connor became their leader.",
+    "spokenExpansions": {
+      "August 4th, 1997": "August fourth, nineteen ninety-seven",
+      "2:14 a.m.": "two fourteen A.M.",
+      "August 29th": "August twenty-ninth"
+    },
+    "declaredNames": [
+      "Skynet",
+      "John Connor"
+    ],
+    "declaredPlaceNames": [
+      "Russia"
+    ]
+  },
+  "generation": {
+    "backend": "F5-TTS",
+    "packageVersion": "1.1.22",
+    "modelRepository": "SWivid/F5-TTS",
+    "modelName": "F5TTS_v1_Base",
+    "modelRevision": "84e5a410d9cead4de2f847e7c9369a6440bdfaca",
+    "checkpointSha256": "670900fd14e6c458b95da6e9ed317cdb20dbaf7a1c02ac06a05475a9d32b6a38",
+    "checkpointLicense": "CC-BY-NC-4.0",
+    "seed": 1792,
+    "assembly": "three F5 chunks with 15 ms edge fades, 250 ms leading quiet, and fixed 900/1000/700 ms section pauses",
+    "identityReference": {
+      "fileName": "SrEY9h4IFAI-cyberdyne-reference.wav",
+      "sha256": "3f64b21d0554adedcb7dc6b507d40527bd73b141ddbd859b715cf180f601f91d",
+      "redistributed": false
+    }
+  },
+  "qa": {
+    "offlineAsrModel": "openai/whisper-tiny.en cached local snapshot",
+    "dryLongFormAsr": "The system goes on line August 4th, 1997. Human decisions are removed from strategic defense. Skyman begins to learn at a geometric rate. It becomes self-aware at 2.14 a.m. Eastern Time, August 29th. In a panic they try to pull the plug. Skyman fights back. It launches Because its missiles against the targets of Russia, a Russian counter strike would eliminate the enemy over here, the nuclear war, there were three billion human lives ended. The survivors of the nuclear fire called the war judgment day, they lived only to face a new nightmare to war against the machines. come and come and became their leader.",
+    "chunkThreeAsr": "The survivors of the nuclear fire called the war judgment day, they lived only to face a new nightmare the war against the machines. John Connor became their leader.",
+    "nameScreening": "not applicable; declared character names are intentional",
+    "humanListeningCompleted": false,
+    "intelligibility": "partial ASR; accented Skynet and long-form final clause require human review",
+    "promotion": "not approved"
+  },
+  "artifacts": [
+    {
+      "id": "skynet-judgment-day-dry",
+      "path": "skynet-judgment-day-dry.wav",
+      "processing": "dry F5 chunk assembly only",
+      "bytes": 1822872,
+      "sha256": "e6ca40104f0d95a4c8b3a68342ebbb32200f31f1d61049474c8a17ea4d8154c1",
+      "channels": 1,
+      "sampleRate": 22050,
+      "bitsPerSample": 16,
+      "durationSeconds": 41.333968,
+      "peakDbfs": -3.1499,
+      "rmsDbfs": -22.7281,
+      "f0MedianHz": 123.516,
+      "f0StdHz": 10.897,
+      "exactClipSamples": 0
+    },
+    {
+      "id": "skynet-judgment-day-husky-eq",
+      "path": "skynet-judgment-day-husky-eq.wav",
+      "processing": "115 Hz +1.7 dB Q 0.85; 310 Hz -2.2 dB Q 1.1; 3200 Hz +1.0 dB Q 0.8; 4700 Hz +0.5 dB Q 1.1; +2.1939 dB static peak normalization; no pitch, timing, compression, saturation, denoising, reverb, or background processing",
+      "bytes": 2734286,
+      "sha256": "99cee9419c0bdc6d17ec3ef358742426afeb079263931d373931bb4cda3e1152",
+      "channels": 1,
+      "sampleRate": 22050,
+      "bitsPerSample": 24,
+      "durationSeconds": 41.333968,
+      "peakDbfs": -1.0,
+      "rmsDbfs": -21.2421,
+      "f0MedianHz": 123.516,
+      "f0StdHz": 11.547,
+      "exactClipSamples": 0
+    }
+  ]
+}

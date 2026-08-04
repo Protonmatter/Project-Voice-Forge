@@ -54,6 +54,39 @@ class TestCyberneticMastering(unittest.TestCase):
             screened = "{} {}".format(row["intendedText"], row["offlineAsr"]).lower()
             self.assertFalse(any(term in screened for term in forbidden))
 
+    def test_checked_in_named_dialogue_is_hash_bound_and_not_promoted(self):
+        dialogue_dir = SCRIPT.parent / "dialogue"
+        manifest = json.loads(
+            (dialogue_dir / "manifest.json").read_text(encoding="utf-8")
+        )
+        expected = {
+            "skynet-judgment-day-dry.wav",
+            "skynet-judgment-day-husky-eq.wav",
+        }
+        self.assertEqual(
+            {row["path"] for row in manifest["artifacts"]}, expected
+        )
+        self.assertEqual(
+            manifest["text"]["declaredNames"], ["Skynet", "John Connor"]
+        )
+        self.assertFalse(manifest["qa"]["humanListeningCompleted"])
+        self.assertEqual(manifest["qa"]["promotion"], "not approved")
+        self.assertFalse(
+            manifest["generation"]["identityReference"]["redistributed"]
+        )
+        for row in manifest["artifacts"]:
+            path = dialogue_dir / row["path"]
+            self.assertTrue(path.is_file())
+            self.assertEqual(path.stat().st_size, row["bytes"])
+            self.assertEqual(
+                hashlib.sha256(path.read_bytes()).hexdigest(), row["sha256"]
+            )
+            actual = master_voice.inspect_pcm_wav(path)
+            self.assertEqual(actual["channels"], row["channels"])
+            self.assertEqual(actual["sampleRateHz"], row["sampleRate"])
+            self.assertEqual(actual["bitsPerSample"], row["bitsPerSample"])
+            self.assertEqual(row["exactClipSamples"], 0)
+
     def test_preset_encodes_requested_transform(self):
         preset = master_voice.MasteringPreset()
         chain = master_voice.build_transform_filter(preset)
