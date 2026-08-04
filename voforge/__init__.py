@@ -27,6 +27,7 @@ from .tones import STYLE_FALLBACK, TONES, layer, resolve, voice_of
 from .project_her import (PROJECT_HER_SCHEMA_VERSION, PROJECT_HER_VERSION,
                           ProjectHerError, ProjectHerHarness,
                           project_her_capabilities, scaffold_project)
+from .timed_text import TimedPhrase, parse_timed_speak
 
 __all__ = ["render", "plan", "validate", "load_lines", "out_name", "djb2", "clean",
            "TONES", "STYLE_FALLBACK", "layer", "resolve", "voice_of",
@@ -40,4 +41,5 @@ __all__ = ["render", "plan", "validate", "load_lines", "out_name", "djb2", "clea
            "PROJECT_HER_SCHEMA_VERSION", "PROJECT_HER_VERSION",
            "ProjectHerError", "ProjectHerHarness", "project_her_capabilities",
            "scaffold_project",
-           "check_consent", "ConsentError", "__version__"]
+           "check_consent", "ConsentError", "TimedPhrase", "parse_timed_speak",
+           "__version__"]

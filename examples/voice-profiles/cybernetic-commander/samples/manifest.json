@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "profile": "cybernetic-commander",
+  "purpose": "Name-free, non-commercial voice-profile demonstration samples",
+  "license": {
+    "id": "LicenseRef-Cybernetic-Commander-Evaluation-Only",
+    "source": "NOTICE.md",
+    "allowedUses": ["evaluation", "non-commercial"],
+    "reviewRequired": true
+  },
+  "screening": {
+    "scope": "personal, speaker, and character names in intended text and offline ASR transcription",
+    "offlineAsrModel": "openai/whisper-tiny.en cached local snapshot",
+    "intendedTextResult": "pass",
+    "offlineAsrResult": "pass",
+    "humanListeningCompleted": false,
+    "limitation": "Automated name screening and ASR do not replace human listening or identity review."
+  },
+  "generation": {
+    "backend": "F5-TTS",
+    "packageVersion": "1.1.22",
+    "modelRepository": "SWivid/F5-TTS",
+    "modelName": "F5TTS_v1_Base",
+    "modelRevision": "84e5a410d9cead4de2f847e7c9369a6440bdfaca",
+    "checkpointSha256": "670900fd14e6c458b95da6e9ed317cdb20dbaf7a1c02ac06a05475a9d32b6a38",
+    "checkpointLicense": "CC-BY-NC-4.0"
+  },
+  "samples": [
+    {
+      "id": "ac789-flight-path",
+      "path": "ac789-flight-path.wav",
+      "intendedText": "The designated flight path for AC-789 departs at 14:30 hours on August 12th, 2026.",
+      "offlineAsr": "The designated flight park for AC 780, nine departure 1430 hours of August 12, 2026.",
+      "seed": null,
+      "seedStatus": "unavailable in retained local records",
+      "qa": {
+        "spokenNames": [],
+        "nameScreening": "pass",
+        "intelligibility": "partial ASR; human review required",
+        "promotion": "not approved"
+      },
+      "artifact": {
+        "bytes": 317608,
+        "sha256": "79d3f82bec5528db56956efa8aebcc0dc99f64a06d89a185e08a6f70dbe42088",
+        "channels": 1,
+        "sampleRate": 22050,
+        "bitsPerSample": 16,
+        "frames": 158765,
+        "durationSeconds": 7.200227,
+        "peakDbfs": -3.9181,
+        "rmsDbfs": -21.1211,
+        "exactClipSamples": 0
+      }
+    },
+    {
+      "id": "api-version-protocol",
+      "path": "api-version-protocol.wav",
+      "intendedText": "Please ensure your system is updated to version 10.4.2 before accessing the API via the secure HTTPS protocol.",
+      "offlineAsr": "Please ensure your system is updated to version 10.4.2 before accessing the AP, our via the secure HTT as protocol.",
+      "seed": null,
+      "seedStatus": "unavailable in retained local records",
+      "qa": {
+        "spokenNames": [],
+        "nameScreening": "pass",
+        "intelligibility": "partial acronym ASR; human review required",
+        "promotion": "not approved"
+      },
+      "artifact": {
+        "bytes": 345974,
+        "sha256": "219d50f3564642d4ea1250209d1a76e8a309672f53ddc8ee8d8cfd8dcda4f8e8",
+        "channels": 1,
+        "sampleRate": 22050,
+        "bitsPerSample": 16,
+        "frames": 172948,
+        "durationSeconds": 7.843447,
+        "peakDbfs": -3.4811,
+        "rmsDbfs": -22.6244,
+        "exactClipSamples": 0
+      }
+    },
+    {
+      "id": "quarterly-revenue",
+      "path": "quarterly-revenue.wav",
+      "intendedText": "The total revenue for Q3 increased by 14.5%, bringing the net profit to exactly $4,592,300.",
+      "offlineAsr": "total revenue for Q3 increased by 14.5 percent, bringing the net profit to exactly 4 million, 592,300 dollars.",
+      "seed": null,
+      "seedStatus": "unavailable in retained local records",
+      "qa": {
+        "spokenNames": [],
+        "nameScreening": "pass",
+        "intelligibility": "material values preserved by ASR; human review required",
+        "promotion": "not approved"
+      },
+      "artifact": {
+        "bytes": 456186,
+        "sha256": "ece2cd2f0446f86ac3475130c1604b183b10c4835e62af47b09a836320215acd",
+        "channels": 1,
+        "sampleRate": 22050,
+        "bitsPerSample": 16,
+        "frames": 228054,
+        "durationSeconds": 10.342585,
+        "peakDbfs": -4.3162,
+        "rmsDbfs": -22.3891,
+        "exactClipSamples": 0
+      }
+    },
+    {
+      "id": "coffee-invitation",
+      "path": "coffee-invitation.wav",
+      "intendedText": "Hey there, how's it going? I was wondering if you wanted to grab a cup of coffee later this afternoon?",
+      "offlineAsr": "Hey there, how's it going? I was wondering if you wanted to grab a cup of coffee later this afternoon.",
+      "seed": null,
+      "seedStatus": "unavailable in retained local records",
+      "qa": {
+        "spokenNames": [],
+        "nameScreening": "pass",
+        "intelligibility": "offline ASR match",
+        "promotion": "human listening required"
+      },
+      "artifact": {
+        "bytes": 259780,
+        "sha256": "9409a3b0da8358d2e35779ac59870da476718a6072d650c0175683790d89f804",
+        "channels": 1,
+        "sampleRate": 22050,
+        "bitsPerSample": 16,
+        "frames": 129851,
+        "durationSeconds": 5.888934,
+        "peakDbfs": -4.0464,
+        "rmsDbfs": -20.8771,
+        "exactClipSamples": 0
+      }
+    },
+    {
+      "id": "daddy-question",
+      "path": "daddy-question.wav",
+      "intendedText": "Who is your daddy and what does he do?",
+      "offlineAsr": "Who is your daddy and what does he do?",
+      "seed": 262112,
+      "seedStatus": "recorded",
+      "qa": {
+        "spokenNames": [],
+        "nameScreening": "pass",
+        "intelligibility": "exact offline ASR match",
+        "promotion": "human listening required"
+      },
+      "artifact": {
+        "bytes": 103532,
+        "sha256": "18f1d9ae7cb873b5a14543a88a190e6f796cdafa8d3d4f5a4f3fe78218a6c001",
+        "channels": 1,
+        "sampleRate": 22050,
+        "bitsPerSample": 16,
+        "frames": 51744,
+        "durationSeconds": 2.346667,
+        "peakDbfs": -5.284,
+        "rmsDbfs": -20.4334,
+        "exactClipSamples": 0
+      }
+    },
+    {
+      "id": "air-conditioner-dry",
+      "path": "air-conditioner-dry.wav",
+      "intendedText": "Affirmative. I will look at the air conditioner at approximately 1900 hours. Hasta la vista, baby.",
+      "synthesisText": "Affirmative. I will look at the air conditioner at approximately nineteen hundred hours. Hasta la vista, baby.",
+      "offlineAsr": "Affirmative, I will look at the air conditioner at approximately 19 hundred hours. How still have this to baby?",
+      "seed": 262113,
+      "seedStatus": "recorded",
+      "qa": {
+        "spokenNames": [],
+        "nameScreening": "pass",
+        "intelligibility": "partial closing-phrase ASR; human review required",
+        "promotion": "not approved"
+      },
+      "artifact": {
+        "bytes": 293574,
+        "sha256": "841390a444cc40e2a2a527d57dc9c7d9f4d7d3b1ec13b4f928a42238ce4758e0",
+        "channels": 1,
+        "sampleRate": 22050,
+        "bitsPerSample": 16,
+        "frames": 146765,
+        "durationSeconds": 6.656009,
+        "peakDbfs": -4.4012,
+        "rmsDbfs": -21.9282,
+        "exactClipSamples": 0
+      }
+    },
+    {
+      "id": "air-conditioner-mastered",
+      "path": "air-conditioner-mastered.wav",
+      "intendedText": "Affirmative. I will look at the air conditioner at approximately 1900 hours. Hasta la vista, baby.",
+      "synthesisText": "Affirmative. I will look at the air conditioner at approximately nineteen hundred hours. Hasta la vista, baby.",
+      "offlineAsr": "I think that if I look at the air, it can be sure that it puts me down to your concrete hours. Has to hit this to baby.",
+      "seed": 262113,
+      "seedStatus": "inherited from dry source",
+      "processing": "master_voice.py default preset",
+      "qa": {
+        "spokenNames": [],
+        "nameScreening": "pass",
+        "intelligibility": "material ASR regression",
+        "promotion": "rejected; A/B evidence only"
+      },
+      "artifact": {
+        "bytes": 515410,
+        "sha256": "fb8fe36ed3bfd27e01a4627532db3db851233ab01117c461da85108607aafb3d",
+        "channels": 1,
+        "sampleRate": 24000,
+        "bitsPerSample": 24,
+        "frames": 171769,
+        "durationSeconds": 7.157042,
+        "peakDbfs": -1.107,
+        "rmsDbfs": -16.4544,
+        "integratedLufsMeasured": -16.46,
+        "truePeakDbtpMeasured": -1.1,
+        "exactClipSamples": 0
+      }
+    }
+  ]
+}

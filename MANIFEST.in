@@ -5,6 +5,22 @@ include LICENSE
 recursive-include docs *.md
 recursive-include voforge/schemas *.json
 recursive-include examples/project-her *.json
+include examples/voice-profiles/cybernetic-commander/README.md
+include examples/voice-profiles/cybernetic-commander/build_reference.py
+include examples/voice-profiles/cybernetic-commander/project-her.json
+include examples/voice-profiles/cybernetic-commander/lines.json
+include examples/voice-profiles/cybernetic-commander/profile-spec.json
+include examples/voice-profiles/cybernetic-commander/calibration-lines.json
+include examples/voice-profiles/cybernetic-commander/timed-dialogue.json
+include examples/voice-profiles/cybernetic-commander/render_timed_dialogue.py
+include examples/voice-profiles/cybernetic-commander/master_voice.py
+include examples/voice-profiles/cybernetic-commander/reference-manifest.json
+include examples/voice-profiles/cybernetic-commander/reference-cybernetic-commander.wav
+include examples/voice-profiles/cybernetic-commander/sources/generated-directive.mp3
+include examples/voice-profiles/cybernetic-commander/sources/generated-night-walk.mp3
+include examples/voice-profiles/cybernetic-commander/sources/source-clothes-request.mp3
+include examples/voice-profiles/cybernetic-commander/sources/source-night-walk.mp3
+recursive-include examples/voice-profiles/cybernetic-commander/samples *.md *.json *.wav
 prune examples/audio
 include examples/audio/NOTICE.md
 include examples/audio/README.md

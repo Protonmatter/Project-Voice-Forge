@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../voforge/schemas/project-her.schema.json",
+  "schemaVersion": 1,
+  "project": {
+    "id": "project-her-f5-cybernetic-commander",
+    "name": "Project-Her F5 Cybernetic Commander",
+    "license": {
+      "id": "MIT",
+      "source": "../../../LICENSE"
+    }
+  },
+  "intendedUse": "non-commercial",
+  "model": {
+    "id": "F5TTS_v1_Base",
+    "backend": "f5",
+    "revision": "84e5a410d9cead4de2f847e7c9369a6440bdfaca",
+    "source": "https://huggingface.co/SWivid/F5-TTS",
+    "sha256": "670900fd14e6c458b95da6e9ed317cdb20dbaf7a1c02ac06a05475a9d32b6a38",
+    "license": {
+      "id": "CC-BY-NC-4.0",
+      "source": "https://huggingface.co/SWivid/F5-TTS",
+      "allowedUses": ["evaluation", "non-commercial"],
+      "reviewRequired": true
+    },
+    "options": {
+      "device": "cpu"
+    }
+  },
+  "voices": {
+    "cybernetic-commander": {
+      "backend": "f5",
+      "kind": "clone",
+      "revision": "cybernetic-commander-v2-user-approved-artifact",
+      "source": "reference-manifest.json",
+      "sourceSha256": "1f6e88b2961e1a8ec1221b663d26a1f1c1d88b6d78ee5be215fce48e0a41792e",
+      "license": {
+        "id": "LicenseRef-User-Supplied-Authorized-Voice-Profile",
+        "source": "../../../docs/consents/cybernetic-commander.md",
+        "allowedUses": ["evaluation", "non-commercial"],
+        "reviewRequired": true
+      },
+      "selector": {
+        "ref": "reference-cybernetic-commander.wav",
+        "refText": "Min Kang, come with me if you want to live. You have been targeted for termination. Skynet is looking to destroy you. I was sent by you from the future to protect you."
+      },
+      "consent": {
+        "granted": true,
+        "evidence": "../../../docs/consents/cybernetic-commander.md (user-supplied authorization assertion; not independently verified)"
+      }
+    }
+  },
+  "lines": "lines.json",
+  "output": {
+    "directory": "out",
+    "name": "id",
+    "jobs": 1,
+    "force": false,
+    "manifest": "project-her-run.json"
+  },
+  "mcp": {
+    "allowRender": false
+  }
+}

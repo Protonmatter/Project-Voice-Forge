@@ -31,6 +31,65 @@ class TestHash(unittest.TestCase):
         self.assertEqual(len(voforge.djb2("choir|⋮ pressure ⋮")), 8)
 
 
+class TestTimedText(unittest.TestCase):
+    def test_parses_supported_break_units(self):
+        phrases = voforge.parse_timed_speak(
+            '<speak>One. <break time="200ms"/> Two. <break time="1.5s"/> Three.</speak>'
+        )
+        self.assertEqual(
+            [(phrase.text, phrase.break_after_ms) for phrase in phrases],
+            [("One.", 200), ("Two.", 1500), ("Three.", 0)],
+        )
+
+    def test_rejects_unsupported_or_unsafe_markup(self):
+        with self.assertRaisesRegex(ValueError, "only <break"):
+            voforge.parse_timed_speak("<speak><prosody>One.</prosody></speak>")
+        with self.assertRaisesRegex(ValueError, "DTD"):
+            voforge.parse_timed_speak('<!DOCTYPE x><speak>One.</speak>')
+
+    def test_checked_in_dialogue_preserves_break_contract(self):
+        path = (
+            pathlib.Path(__file__).parents[1]
+            / "examples" / "voice-profiles" / "cybernetic-commander"
+            / "timed-dialogue.json"
+        )
+        document = json.loads(path.read_text(encoding="utf-8"))
+        rows = document["dialogues"]
+        actual = [
+            [phrase.break_after_ms for phrase in voforge.parse_timed_speak(row["ssml"])]
+            for row in rows
+        ]
+        self.assertEqual(
+            actual,
+            [
+                [0],
+                [0],
+                [0],
+                [0],
+                [0],
+                [0],
+                [0],
+                [0],
+            ],
+        )
+        self.assertEqual(
+            [reference["url"] for reference in document["sourceReferences"]],
+            [
+                "https://www.youtube.com/watch?v=1UZeHJyiMG8",
+                "https://www.youtube.com/watch?v=aJ8v0N4ueXI",
+                "https://www.youtube.com/watch?v=EyQc6fZjaUE",
+            ],
+        )
+        self.assertIn("not downloaded", document["sourcePolicy"])
+        for row in rows:
+            display = voforge.parse_timed_speak(row["ssml"])
+            spoken = voforge.parse_timed_speak(row["spokenSsml"])
+            self.assertEqual(
+                [phrase.break_after_ms for phrase in display],
+                [phrase.break_after_ms for phrase in spoken],
+            )
+
+
 class TestTones(unittest.TestCase):
     def test_layering_sums_matching_units(self):
         out = voforge.layer({"rate": "+6%"}, {"rate": "-12%"})
@@ -75,6 +134,13 @@ class TestNaming(unittest.TestCase):
         self.assertEqual(voforge.out_name(line, "seq", 7), "0007")
         self.assertEqual(voforge.out_name(line, "hash", 1), voforge.djb2("hero|hi"))
 
+    def test_hash_uses_spoken_text_when_present(self):
+        line = {"who": "hero", "text": "orders", "spokenText": "ohrduhrs"}
+        self.assertEqual(
+            voforge.out_name(line, "hash", 1),
+            voforge.djb2("hero|ohrduhrs"),
+        )
+
 
 class TestValidate(unittest.TestCase):
     def test_clean_input(self):
@@ -112,6 +178,25 @@ class TestRender(unittest.TestCase):
             run(voforge.render([{"who": "hero", "text": "a ⋮ b"}], CAST, td,
                                backend=fake, log=lambda *a: None))
             self.assertEqual(fake.calls[0]["text"], "a , b")
+
+    def test_spoken_text_is_synthesized_without_changing_display_text(self):
+        fake = FakeBackend()
+        line = {
+            "who": "hero",
+            "text": "Affirmative. Awaiting orders.",
+            "spokenText": "Affuhrmative. Awaiting ohrduhrs.",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            run(voforge.render([line], CAST, td, backend=fake, log=lambda *a: None))
+            self.assertEqual(
+                fake.calls[0]["text"],
+                "Affuhrmative. Awaiting ohrduhrs.",
+            )
+            planned = voforge.plan([line], CAST, td)
+            self.assertEqual(
+                planned[0]["spokenText"],
+                "Affuhrmative. Awaiting ohrduhrs.",
+            )
 
     def test_missing_speaker_fails_not_crashes(self):
         fake = FakeBackend()

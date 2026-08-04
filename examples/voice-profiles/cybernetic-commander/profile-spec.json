@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "profile": "cybernetic-male-baritone",
+  "revision": "v2-user-approved-baseline-with-acoustic-targets",
+  "acoustics": {
+    "voiceType": "deep heavy baritone with gravelly chest resonance",
+    "pitchTrajectory": "flat monotone with minimal F0 variance",
+    "emotion": "neutral deadpan",
+    "dynamicRange": "compressed and consistent",
+    "sentenceEnding": "slight downward terminal cadence"
+  },
+  "pacing": {
+    "targetWordsPerMinute": {"minimum": 90, "maximum": 100},
+    "modelSpeed": null,
+    "modelSpeedStatus": "original v2 setting not recovered; do not force rerender",
+    "cadence": "slow rigid staccato with equal syllable weight",
+    "microPauseMilliseconds": {"minimum": 150, "target": 200, "maximum": 300},
+    "pauseLocations": [
+      "after proper nouns",
+      "at major phrase boundaries",
+      "after terminal single-word commands"
+    ]
+  },
+  "acousticTargets": {
+    "measurementStatus": "partially measured against user-preferred v2 baseline",
+    "fundamentalFrequencyHz": {"mean": 90, "tolerance": 5, "standardDeviationMaximum": 4.5},
+    "formantsHz": {
+      "f1": {"minimum": 650, "maximum": 800},
+      "f2TenseFrontVowel": {"minimum": 1900, "maximum": 2200},
+      "f2OpenBackVowelApproximate": 1100,
+      "f3Approximate": 2550,
+      "f4Approximate": 3650
+    },
+    "spectralTiltDbPerOctave": -6,
+    "phraseFinalPerturbation": {"jitterPercentMinimum": 1.8, "shimmerPercentMinimum": 5.2},
+    "unvoicedPlosiveVoiceOnsetTimeMs": {"minimum": 65, "maximum": 95},
+    "normalizedPairwiseVariabilityIndexMaximum": 35,
+    "syllableDurationMs": {"minimum": 200, "maximum": 220},
+    "pauseBoundaryMs": {"minimum": 150, "maximum": 350}
+  },
+  "baselineMeasurements": {
+    "artifact": "out/commander-systems-ready-v2-260803.wav",
+    "artifactSha256": "ad7c49e389960ce71c5b951d45bb486e39e29756b9884d62032e3ec3d235ad3a",
+    "selectionStatus": "user-preferred historical artifact; immutable baseline",
+    "rerenderStatus": "blocked until original v2 inference settings are recovered or deliberately recalibrated",
+    "durationSeconds": 4.213,
+    "f0": {
+      "method": "librosa.pyin; 65-180 Hz search; 2048-sample frame; 256-sample hop",
+      "meanHz": 118.468,
+      "standardDeviationHz": 14.992,
+      "medianHz": 117.841,
+      "voicedFrames": 202,
+      "meetsMeanTarget": false,
+      "meetsStandardDeviationTarget": false
+    },
+    "spectralTilt": {"status": "not yet measured for v2"},
+    "notMeasured": [
+      "vowel-aligned F1 through F4",
+      "phrase-final jitter and shimmer",
+      "phoneme-aligned plosive voice onset time",
+      "syllable-aligned normalized PVI",
+      "diphthong formant trajectories"
+    ]
+  },
+  "phonemeRealizationTargets": [
+    {"source": "theta/dh", "realized": "dental t/d", "process": "dental stopping"},
+    {"source": "w", "realized": "v or labiodental approximant", "process": "labiodental fortition"},
+    {"source": "short i", "realized": "long tense ee", "process": "vowel tensing and lengthening"},
+    {"source": "short a", "realized": "open back ah", "process": "backing and broadening"},
+    {"source": "short u", "realized": "rounded oo", "process": "rounding and backing"},
+    {"source": "word-final z", "realized": "unvoiced s", "process": "final devoicing"},
+    {"source": "r", "realized": "tap, trill, or retroflex rhotic", "process": "rhotic strengthening"},
+    {"source": "ai/au diphthongs", "realized": "long open monophthong", "process": "glide truncation"}
+  ],
+  "phonetics": {
+    "lexicon": {
+      "affirmative": "ahf-feer-mah-teev",
+      "orders": "ohrduhrs",
+      "with": "veet",
+      "if": "eef",
+      "want": "vont",
+      "live": "leev",
+      "targeted": "tahr-geted",
+      "termination": "ter-mee-nay-shun",
+      "skynet": "sky-net",
+      "is": "ees",
+      "destroy": "dees-troy",
+      "was": "vaz",
+      "the": "de",
+      "future": "fu-ture",
+      "protect": "pro-tect",
+      "clothes": "klohs",
+      "give": "geev",
+      "them": "dem",
+      "zero": "seero"
+    },
+    "rules": [
+      "short i tends toward ee",
+      "short a tends toward broad ah",
+      "short u tends toward rounded oo",
+      "voiced and voiceless th tend toward d or t",
+      "w tends toward v",
+      "z tends toward sharp s",
+      "r uses a heavy rhotic spelling",
+      "k t and p use crisp plosive stops"
+    ],
+    "properNouns": {
+      "Min Kang": {
+        "spokenText": "Min... Kang...",
+        "delivery": "two distinct equal-weight beats"
+      }
+    }
+  },
+  "postProcessing": {
+    "status": "experimental A/B preset; never replaces the dry source automatically",
+    "utility": "master_voice.py",
+    "delivery": {
+      "sampleRateHz": 24000,
+      "channels": 1,
+      "bitsPerSample": 24,
+      "encoding": "integer PCM WAV"
+    },
+    "timingAndPitch": {
+      "tempoScale": 0.93,
+      "cadenceSlowdownPercent": 7,
+      "pitchSemitones": -0.75,
+      "formants": "Rubber Band preserved mode"
+    },
+    "equalization": [
+      {"frequencyHz": 115, "gainDb": 1.7, "q": 0.85, "purpose": "controlled chest weight"},
+      {"frequencyHz": 310, "gainDb": -2.2, "q": 1.1, "purpose": "muddiness reduction"},
+      {"frequencyHz": 3200, "gainDb": 1.5, "q": 0.8, "purpose": "consonant presence"},
+      {"frequencyHz": 4700, "gainDb": 0.9, "q": 1.1, "purpose": "upper consonant definition"}
+    ],
+    "dynamics": {
+      "compressor": {"mode": "downward RMS", "thresholdLinear": 0.05, "ratio": 3, "attackMs": 8, "releaseMs": 110, "makeupDb": 2},
+      "saturation": {"type": "tanh", "threshold": 0.85, "output": 0.98, "parameter": 0.8, "oversample": 4}
+    },
+    "loudness": {
+      "targetLufs": -16.5,
+      "toleranceLu": 0.05,
+      "truePeakCeilingDbtp": -1,
+      "normalizerSafetyMarginDb": 0.1,
+      "maximumCalibrationPasses": 4
+    },
+    "promotionGates": [
+      "preserve the dry source for rollback and A/B",
+      "verify 24 kHz mono PCM24 delivery",
+      "measure integrated loudness and true peak from the delivered file",
+      "compare dry and mastered ASR output",
+      "require human intelligibility and timbre approval"
+    ],
+    "knownRisk": "formant-preserving time/pitch processing can reduce intelligibility even when mastering metrics pass"
+  },
+  "adapter": {
+    "backend": "f5",
+    "displayField": "text",
+    "synthesisField": "spokenText",
+    "pauseEncoding": "ellipsis punctuation",
+    "deterministicallyEnforced": [
+      "model speed",
+      "display and synthesis text separation",
+      "reference and source hashes",
+      "output peak and clipping gates"
+    ],
+    "humanQaRequired": [
+      "accent fidelity",
+      "baritone depth",
+      "pitch flatness",
+      "numeric acoustic target conformance",
+      "exact pause duration",
+      "terminal pitch decay",
+      "staccato syllable equality"
+    ]
+  }
+}

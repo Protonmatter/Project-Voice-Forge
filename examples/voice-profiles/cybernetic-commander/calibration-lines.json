@@ -1,0 +1,22 @@
+[
+  {
+    "id": "calibration-consonants",
+    "text": "The target is moving. I will check the building, the street, and the garage. The zero-point scan is complete. Palm trees, dark streets, heavy trucks, and fast vehicles. Do not challenge me. I thought you would understand.",
+    "spokenText": "De tahr-get ees moving... I vill check de building... de street... and de garage... De seero-point scahn ees complete... Pahlm trees... dark streets... heavy trucks... and fahst vee-hee-cles... Do not chahl-lenge me... I tought you vould un-der-stahnd."
+  },
+  {
+    "id": "calibration-vowels",
+    "text": "It is time to go. Look at the blue sky over the red factory. All the boys and girls must give their full cooperation. I have found the hidden weapons, the heavy armor, and the ammunition. Stay down on the ground. It is dangerous out there.",
+    "spokenText": "Eet ees time to go... Look at de blue sky over de red fahc-to-ry... All de boys and girls moost geev deir full co-ope-ray-shun... I have found de hidden weapons... de heavy ar-mor... and de ahm-mu-nee-shun... Stay dahn on de ground... Eet ees dangerous out dere."
+  },
+  {
+    "id": "calibration-numbers",
+    "text": "Zero, one, two, three, four, five, six, seven, eight, nine, ten. Simulation subject Armonium two thousand nineteen.",
+    "spokenText": "Seero... vun... two... tree... four... feev... seex... se-ven... eeght... nee-ne... ten... Seem-u-lay-shun sub-ject Ahm-o-nee-um two-tahsn-and-nee-ne-teen."
+  },
+  {
+    "id": "calibration-tactical",
+    "text": "Affirmative. Negative. Confirmed. Min Kang. Come with me, if you want to live. You have been targeted for termination. Skynet is looking to destroy you. Your clothes. Give them to me. Now.",
+    "spokenText": "Ahf-feer-mah-teev... Neg-ah-teev... Con-feermed... Min... Kang... Come veet me... eef you vont to leev... You have been tahr-geted for ter-mee-nay-shun... Sky-net ees looking to dees-troy you... Your klohs... Geev dem to me... Now."
+  }
+]
