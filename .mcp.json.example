@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "project-her": {
+      "command": "project-her-mcp",
+      "args": ["--config", "./project-her.json"]
+    },
+    "desktop-commander": {
+      "command": "npx",
+      "args": ["-y", "@wonderwhy-er/desktop-commander@latest"]
+    }
+  }
+}

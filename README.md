@@ -310,6 +310,16 @@ rollback artifact. The library exposes `PcmGate`, `candidate_record`,
 `validate_pcm_artifact`, `canonical_source_sha256`, and `promote_artifact` for
 that evidence path.
 
+## Editor and agent setup
+
+[`docs/DESKTOP_COMMANDER.md`](docs/DESKTOP_COMMANDER.md) covers attaching the
+Desktop Commander MCP server to the Claude Code CLI (local stdio) and to
+cloud-hosted sessions such as Cowork (remote relay device), and how that
+differs from Project-Her's own read-only MCP server. Copy
+[`.mcp.json.example`](.mcp.json.example) to `.mcp.json` to enable both servers
+for this repository; the live file is gitignored so the shell server stays
+opt-in per user.
+
 ## License
 
 Project-Her and VOForge source are MIT under [`LICENSE`](LICENSE). Voice audio is generated through third-party models

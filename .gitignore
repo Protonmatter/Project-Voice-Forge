@@ -9,3 +9,4 @@ vo/
 *.wav
 !examples/**/*.wav
 examples/voice-profiles/*/out/
+.mcp.json

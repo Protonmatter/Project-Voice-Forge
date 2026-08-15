@@ -153,6 +153,12 @@ remain visible to a human:
 - <https://modelcontextprotocol.io/specification/2025-06-18/basic/transports>
 - <https://modelcontextprotocol.io/specification/2025-06-18/server/tools>
 
+To attach this server to a client alongside the general-purpose Desktop
+Commander shell server, see [`DESKTOP_COMMANDER.md`](DESKTOP_COMMANDER.md).
+Desktop Commander is an unrestricted terminal and file-editing server and does
+not inherit any of the root confinement, render gating, or confirmation
+controls described above.
+
 ## License matrix
 
 | Component | Governing boundary |
